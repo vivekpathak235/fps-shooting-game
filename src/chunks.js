@@ -10,7 +10,7 @@ import * as THREE from 'three';
 // Chunk index k maps to a slab that starts exactly at the detailed map edge
 // (200 m), so there is no gap and no overlap with the map he already plays on.
 
-const DROP = 3.0; // skirt depth that hides any crack at a LOD boundary
+const DROP = 1.2; // skirt depth that hides any crack at a band boundary
 
 export class ChunkTerrain {
   constructor(scene, opts) {
@@ -126,9 +126,9 @@ export class ChunkTerrain {
       sp[w * 3 + 2] = pos[v * 3 + 2];
       su[w * 2] = uvs[v * 2];
       su[w * 2 + 1] = uvs[v * 2 + 1];
-      sc[w * 3] = cols[v * 3] * 0.75;
-      sc[w * 3 + 1] = cols[v * 3 + 1] * 0.75;
-      sc[w * 3 + 2] = cols[v * 3 + 2] * 0.75;
+      sc[w * 3] = cols[v * 3];
+      sc[w * 3 + 1] = cols[v * 3 + 1];
+      sc[w * 3 + 2] = cols[v * 3 + 2];
     }
     for (let k = 0; k < edge.length; k++) {
       const a = edge[k];
