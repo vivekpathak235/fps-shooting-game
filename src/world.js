@@ -7,7 +7,8 @@ const BASE = import.meta.env.BASE_URL || './';
 const MAP = 400;
 const SEG = 240;
 const HALF = MAP / 2;
-const BOUND = 146; // playable half-extent: the invisible wall sits just outside it
+const BOUND = 2000; // playable half-extent: the invisible wall sits just outside it
+const DETAIL = 200; // half-extent of the hand-built detailed map
 
 // ---------------------------------------------------------------------------
 // texture loading
@@ -394,6 +395,14 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     return lerp(lerp(h00, h10, tx), lerp(h01, h11, tx), tz);
   }
 
+  function terrainColorAt(x, z) {
+    const n = fbm(noiseB, x * 0.06, z * 0.06, 3);
+    const n2 = fbm(noise, x * 0.02 + 3.1, z * 0.02 + 8.4, 3);
+    const shade = clamp(0.92 + n * 0.14, 0.72, 1.08);
+    const dry = clamp(0.5 + n2 * 0.9, 0, 1) * 0.2;
+    return [shade * (0.82 + dry * 0.55), shade * (0.97 + dry * 0.12), shade * (0.78 - dry * 0.02)];
+  }
+
   const pos = [];
   const uvs = [];
   const cols = [];
@@ -405,11 +414,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       const y = heights[j * (SEG + 1) + i];
       pos.push(x, y, z);
       uvs.push(x / 4.6, z / 4.6);
-      const n = fbm(noiseB, x * 0.06, z * 0.06, 3);
-      const n2 = fbm(noise, x * 0.02 + 3.1, z * 0.02 + 8.4, 3);
-      const shade = clamp(0.92 + n * 0.14, 0.72, 1.08);
-      const dry = clamp(0.5 + n2 * 0.9, 0, 1) * 0.2;
-      cols.push(shade * (0.82 + dry * 0.55), shade * (0.97 + dry * 0.12), shade * (0.78 - dry * 0.02));
+      const c = terrainColorAt(x, z);
+      cols.push(c[0], c[1], c[2]);
     }
   }
   for (let j = 0; j < SEG; j++) {
@@ -1542,6 +1548,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // public surface
   // -------------------------------------------------------------------------
   function groundHeightAt(x, z) {
+    if (Math.abs(x) > DETAIL || Math.abs(z) > DETAIL) return heightAt(x, z);
     return terrainY(x, z);
   }
 
@@ -1585,6 +1592,10 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     surfaces: tex,
     plasticMaps: { normal: M.plastic.normalMap, rough: M.plastic.roughnessMap },
     terrainY,
+    terrainHeight: heightAt,
+    terrainColorAt,
+    terrainMaterial: M.grass,
+    detailExtent: DETAIL,
     groundHeightAt,
     colliders,
     targets,

@@ -6,6 +6,7 @@ import { Input } from './input.js';
 import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
 import { PostFX } from './post.js';
+import { ChunkTerrain } from './chunks.js';
 
 const canvas = document.getElementById('game');
 const overlay = document.getElementById('overlay');
@@ -69,6 +70,7 @@ const input = new Input(canvas);
 if (input.isTouch) document.body.classList.add('touch');
 
 let world;
+let chunks;
 let player;
 let weapons;
 let enemies;
@@ -110,6 +112,16 @@ async function main() {
   world = await createWorld(renderer, scene, (p) => {
     loadFill.style.width = `${Math.round(p * 100)}%`;
   });
+
+  // streamed terrain beyond the hand-built map, all from one height field
+  chunks = new ChunkTerrain(scene, {
+    heightAt: world.terrainHeight,
+    colorAt: world.terrainColorAt,
+    material: world.terrainMaterial,
+    radius: 4,
+    limit: world.bounds - 8,
+  });
+  chunks.update({ x: world.spawn.x, z: world.spawn.z });
 
   player = new Player(camera, world, input);
   enemies = new Enemies(world, scene, { maxAlive: isMobile ? 5 : 8 });
@@ -166,6 +178,7 @@ async function main() {
         bounds: world.bounds,
         colliders: world.colliders.length,
         targets: world.targets.length,
+        chunks: chunks ? chunks.stats : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         enemies: enemies ? enemies.state() : null,
@@ -203,6 +216,7 @@ async function main() {
         if (player) player.update(step);
         if (weapons) weapons.update(step, player);
         if (enemies) enemies.update(step, player);
+        if (chunks) chunks.update(player.pos);
       }
       return {
         shots: weapons ? weapons.shots : 0,
@@ -221,6 +235,7 @@ async function main() {
         if (player) player.update(step);
         if (weapons) weapons.update(step, player);
         if (enemies) enemies.update(step, player);
+        if (chunks) chunks.update(player.pos);
       }
       if (post) post.render(scene, camera, weapons.scene, weapons.camera, step);
       else {
@@ -243,6 +258,9 @@ async function main() {
     },
     get post() {
       return post;
+    },
+    get chunks() {
+      return chunks;
     },
     THREE,
     get scene() {
@@ -361,6 +379,7 @@ function loop(now) {
     weapons.update(dt, player);
     enemies.update(dt, player);
     world.update(dt, player.pos);
+    if (chunks) chunks.update(player.pos);
   }
   updateHud(dt);
 

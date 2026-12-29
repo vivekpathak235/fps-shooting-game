@@ -138,7 +138,7 @@ await page.evaluate(() => {
 const m4R = await burstRecoil('m416', 1.0);
 check('vertical recoil climbs the aim', akR.pitch > 0.2, `AK pitch ${akR.pitch.toFixed(3)} over ${akR.shots} rounds`);
 check('horizontal recoil walks the aim sideways', Math.abs(akR.yaw) > 0.02, `AK yaw ${akR.yaw.toFixed(3)}`);
-check('AK recoil is much stronger than the M416', akR.pitch > m4R.pitch * 1.4, `AK ${akR.pitch.toFixed(3)} vs M416 ${m4R.pitch.toFixed(3)}`);
+check('AK recoil is much stronger than the M416', akR.pitchTotal / akR.shots > (m4R.pitchTotal / m4R.shots) * 1.6, `AK ${(akR.pitchTotal / akR.shots).toFixed(4)} vs M416 ${(m4R.pitchTotal / m4R.shots).toFixed(4)} per round`);
 check('M416 stays more controllable sideways', Math.abs(m4R.yaw) < Math.abs(akR.yaw), `AK yaw ${akR.yaw.toFixed(3)} vs M416 ${m4R.yaw.toFixed(3)}`);
 
 // ---------------------------------------------------------------- 4. dragging compensates recoil
