@@ -12,8 +12,8 @@ import { audio } from './audio.js';
 // grass instead of sticking like a train.
 
 const MASS = 2350;
-const WHEEL_R = 0.40;
-const TRACK = 0.86; // half track
+const WHEEL_R = 0.44;
+const TRACK = 0.92; // half track
 const AXLE = 1.37; // half wheelbase
 const RIDE = 0.02; // chassis reference height above the ground
 const GRAVITY = 9.81;
@@ -145,7 +145,7 @@ export class Vehicle {
 
     // main tub, bonnet and greenhouse (nose points at -z)
     add('paint', box(1.9, 0.7, 4.5), 0, 1.06, 0);
-    add('paint', box(1.82, 0.34, 1.34), 0, 1.42, -1.58);
+    add('paint', box(1.82, 0.32, 1.34), 0, 1.42, -1.58, 0.06);
     add('paint', box(1.8, 0.86, 2.4), 0, 1.62, 0.34);
     add('paint', box(1.86, 0.12, 2.5), 0, 2.08, 0.34);
     add('paint', box(1.9, 0.36, 0.3), 0, 1.24, -2.3);
@@ -181,6 +181,8 @@ export class Vehicle {
     add('trim', box(1.42, 0.42, 0.08), 0, 1.32, -2.29);
     for (let i = -3; i <= 3; i++) add('trim', box(0.07, 0.34, 0.05), i * 0.19, 1.32, -2.34);
     add('chrome', box(1.44, 0.05, 0.06), 0, 1.54, -2.33);
+    add('chrome', box(1.48, 0.05, 0.06), 0, 1.1, -2.33);
+    add('chrome', box(0.22, 0.14, 0.05), 0, 1.32, -2.36);
 
     // lights
     for (const sx of [-1, 1]) {
@@ -208,13 +210,38 @@ export class Vehicle {
 
     // roof rack: rails, crossbars, spare can
     for (const sx of [-1, 1]) add('trim', box(0.07, 0.08, 2.3), sx * 0.78, 2.18, 0.34);
-    for (let i = 0; i < 4; i++) add('trim', box(1.6, 0.06, 0.08), 0, 2.2, -0.6 + i * 0.62);
+    for (let i = 0; i < 3; i++) add('trim', box(1.56, 0.05, 0.07), 0, 2.19, -0.5 + i * 0.86);
     add('trim', box(0.34, 0.12, 0.5), 0.5, 2.28, 0.2);
 
+    // wheel arch flares: a fat half ring over each wheel, the detail that
+    // stops the body reading as a plain box
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        add('trim', new THREE.TorusGeometry(0.5, 0.11, 8, 12, Math.PI), sx * 0.94, 0.44, sz * AXLE, 0, Math.PI / 2, 0);
+      }
+    }
+    // interior: a dashboard and two seats, visible through the glass
+    add('trim', box(1.66, 0.34, 0.4), 0, 1.34, -0.72);
+    for (const sx of [-1, 1]) {
+      add('trim', box(0.5, 0.42, 0.5), sx * 0.42, 1.24, -0.16);
+      add('trim', box(0.5, 0.5, 0.14), sx * 0.42, 1.62, 0.1);
+      add('trim', box(0.5, 0.42, 0.5), sx * 0.42, 1.24, 0.86);
+    }
+    // body crease and rear detail so the flanks are not flat panels
+    for (const sx of [-1, 1]) {
+      add('paint', box(0.06, 0.05, 3.3), sx * 0.95, 1.16, 0.1);
+      add('trim', box(0.05, 0.16, 0.5), sx * 0.96, 1.0, 1.72);
+    }
+    add('trim', box(1.9, 0.16, 0.12), 0, 0.95, 2.33);
+    add('chrome', box(0.42, 0.16, 0.05), 0, 0.86, 2.4);
+    add('chrome', box(0.1, 0.05, 0.06), 0, 0.72, -2.5);
+
     // spare wheel on the tailgate
-    const spare = new THREE.CylinderGeometry(0.4, 0.4, 0.28, 18);
-    add('rubber', spare, 0, 1.44, 2.42, Math.PI / 2);
-    add('trim', new THREE.CylinderGeometry(0.24, 0.24, 0.3, 12), 0, 1.44, 2.42, Math.PI / 2);
+    const spare = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18);
+    add('rubber', spare, 0, 1.44, 2.44, Math.PI / 2);
+    add('chrome', new THREE.CylinderGeometry(0.26, 0.26, 0.06, 14), 0, 1.44, 2.6, Math.PI / 2);
+    add('trim', new THREE.CylinderGeometry(0.1, 0.1, 0.1, 10), 0, 1.44, 2.63, Math.PI / 2);
+    for (const sx of [-1, 1]) add('trim', box(0.08, 0.16, 0.07), sx * 0.72, 1.3, 2.35);
 
     const body = new THREE.Group();
     const matFor = { paint, trim, rubber, glass, chrome, head, tail };
@@ -231,13 +258,13 @@ export class Vehicle {
     // ---- wheels ----
     const tyreGeo = (() => {
       const parts = [];
-      const drum = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.34, 20);
+      const drum = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.40, 22);
       drum.rotateZ(Math.PI / 2);
       parts.push(drum);
       // chunky all-terrain blocks around the tread
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
-        const lug = new THREE.BoxGeometry(0.36, 0.09, 0.13);
+        const lug = new THREE.BoxGeometry(0.42, 0.10, 0.15);
         const m = new THREE.Matrix4().compose(
           new THREE.Vector3(0, Math.sin(a) * (WHEEL_R + 0.02), Math.cos(a) * (WHEEL_R + 0.02)),
           new THREE.Quaternion().setFromEuler(new THREE.Euler(-a, 0, 0)),
@@ -250,7 +277,7 @@ export class Vehicle {
     })();
     const rimGeo = (() => {
       const parts = [];
-      const dish = new THREE.CylinderGeometry(0.26, 0.26, 0.36, 14);
+      const dish = new THREE.CylinderGeometry(0.29, 0.29, 0.42, 16);
       dish.rotateZ(Math.PI / 2);
       parts.push(dish);
       for (let i = 0; i < 6; i++) {
@@ -268,7 +295,7 @@ export class Vehicle {
     })();
 
     this.wheels = [];
-    const rimMat = mat(0x9aa1a8, { metalness: 0.85, roughness: 0.35 });
+    const rimMat = mat(0x5d6369, { metalness: 0.75, roughness: 0.45 });
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const holder = new THREE.Group();
@@ -592,7 +619,8 @@ export class Vehicle {
       this.pos.y = clamp(this.pos.y, avg + RIDE - 0.5, avg + RIDE + 0.9);
     }
     this.pitch = damp(this.pitch, targetPitch, 9, dt);
-    this.roll = damp(this.roll, targetRoll - this.yawRate * Math.abs(vF) * 0.011, 8, dt);
+    const cornerRoll = clamp(-this.yawRate * Math.abs(vF) * 0.011, -0.055, 0.055);
+    this.roll = damp(this.roll, targetRoll + cornerRoll, 8, dt);
 
     // ---- drivetrain readouts ----
     const vAbs = Math.abs(vF);
@@ -682,63 +710,104 @@ export class Vehicle {
   }
 
   // ------------------------------------------------------------- camera
+  // A driving camera has to show the road, not the truck. The anchor sits
+  // several metres ahead of the nose, the camera rides high and well back, and
+  // obstacle handling raises the camera instead of jamming it against the body.
+  cameraRig() {
+    const modes = [
+      { dist: 8.2, height: 3.3, anchor: 7.0, anchorY: 1.35, lookUp: 1.45, fov: 74 }, // chase
+      { dist: 6.6, height: 3.1, anchor: 8.0, anchorY: 1.3, lookUp: 1.4, fov: 76 }, // close
+      { dist: -1.5, height: 2.36, anchor: 26, anchorY: 1.2, lookUp: 1.5, fov: 78 }, // bonnet
+    ];
+    return modes[this.cameraMode] || modes[0];
+  }
+
   updateCamera(dt) {
+    const cfg = this.cameraRig();
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const back = fwd.clone().multiplyScalar(-1);
-    const cfgs = [
-      { dist: 7.6, height: 3.0, look: 2.6, lookUp: 1.25, fov: 72 },
-      { dist: 5.4, height: 2.5, look: 3.4, lookUp: 1.1, fov: 74 },
-      { dist: -0.2, height: 2.35, look: 8, lookUp: 1.9, fov: 76 },
-    ];
-    const cfg = cfgs[this.cameraMode];
-    const desired = new THREE.Vector3(
+    const bonnet = this.cameraMode === 2;
+
+    const anchor = new THREE.Vector3(
+      this.pos.x + fwd.x * cfg.anchor,
+      this.pos.y + cfg.anchorY,
+      this.pos.z + fwd.z * cfg.anchor
+    );
+    let desired = new THREE.Vector3(
       this.pos.x + back.x * cfg.dist,
       this.pos.y + cfg.height,
       this.pos.z + back.z * cfg.dist
     );
-    if (this.cameraMode === 2) {
-      desired.set(this.pos.x + fwd.x * 0.55, this.pos.y + cfg.height, this.pos.z + fwd.z * 0.55);
-    }
-    // never let the camera dip into the ground
-    const gy = this.world.groundHeightAt(desired.x, desired.z) + 1.05;
-    if (desired.y < gy) desired.y = gy;
-    // pull in when a wall sits between the truck and the camera
-    if (this.cameraMode !== 2) {
-      for (let i = 0; i < 5; i++) {
-        let blocked = false;
-        for (const b of this.world.colliders) {
-          if (desired.x > b.min.x - 0.4 && desired.x < b.max.x + 0.4 &&
-              desired.z > b.min.z - 0.4 && desired.z < b.max.z + 0.4 &&
-              desired.y < b.max.y + 0.3) { blocked = true; break; }
+
+    if (!bonnet) {
+      // walk the camera in along the boom while a wall is in the way, but keep
+      // a minimum boom so it can never end up inside the truck; if the boom is
+      // still blocked at that length, lift the camera over the obstacle
+      const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.5, this.pos.z);
+      const minBoom = 5.6;
+      let boom = cfg.dist;
+      let lift = 0;
+      for (let i = 0; i < 6; i++) {
+        desired.set(
+          this.pos.x + back.x * boom,
+          this.pos.y + cfg.height + lift,
+          this.pos.z + back.z * boom
+        );
+        if (!this.blocked(desired)) break;
+        if (boom > minBoom) boom = Math.max(minBoom, boom - 1.2);
+        else lift += 0.7;
+      }
+      // and keep the boom clear of anything between the truck and the camera
+      const steps = 4;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const px = eye.x + (desired.x - eye.x) * t;
+        const pz = eye.z + (desired.z - eye.z) * t;
+        if (this.blocked(new THREE.Vector3(px, desired.y, pz))) {
+          desired.lerp(eye, 0.28);
+          desired.y += 0.55;
+          break;
         }
-        if (!blocked) break;
-        desired.lerp(new THREE.Vector3(this.pos.x, this.pos.y + 2.0, this.pos.z), 0.34);
       }
     }
-    const look = new THREE.Vector3(
-      this.pos.x + fwd.x * cfg.look,
-      this.pos.y + cfg.lookUp,
-      this.pos.z + fwd.z * cfg.look
-    );
+
+    // never dip into the terrain
+    const gy = this.world.groundHeightAt(desired.x, desired.z) + (bonnet ? 0.75 : 1.35);
+    if (desired.y < gy) desired.y = gy;
+
     if (!this.camInit) {
       this.camPos.copy(desired);
-      this.camLook.copy(look);
+      this.camLook.copy(anchor);
       this.camInit = true;
     } else {
-      this.camPos.x = damp(this.camPos.x, desired.x, 8, dt);
-      this.camPos.y = damp(this.camPos.y, desired.y, 8, dt);
-      this.camPos.z = damp(this.camPos.z, desired.z, 8, dt);
-      this.camLook.x = damp(this.camLook.x, look.x, 11, dt);
-      this.camLook.y = damp(this.camLook.y, look.y, 11, dt);
-      this.camLook.z = damp(this.camLook.z, look.z, 11, dt);
+      const posLambda = bonnet ? 26 : 9;
+      const lookLambda = bonnet ? 26 : 12;
+      this.camPos.x = damp(this.camPos.x, desired.x, posLambda, dt);
+      this.camPos.y = damp(this.camPos.y, desired.y, posLambda, dt);
+      this.camPos.z = damp(this.camPos.z, desired.z, posLambda, dt);
+      this.camLook.x = damp(this.camLook.x, anchor.x, lookLambda, dt);
+      this.camLook.y = damp(this.camLook.y, anchor.y, lookLambda, dt);
+      this.camLook.z = damp(this.camLook.z, anchor.z, lookLambda, dt);
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
-    if (Math.abs(this.camera.fov - cfg.fov) > 0.05) {
-      this.camera.fov = cfg.fov;
+    // a touch of speed in the lens
+    const speedFov = clamp(Math.abs(this.speed) / 30, 0, 1) * 4;
+    const targetFov = cfg.fov + speedFov;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = damp(this.camera.fov, targetFov, 6, dt);
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
+  }
+
+  blocked(p) {
+    for (const b of this.world.colliders) {
+      if (p.x > b.min.x - 0.45 && p.x < b.max.x + 0.45 &&
+          p.z > b.min.z - 0.45 && p.z < b.max.z + 0.45 &&
+          p.y < b.max.y + 0.25) return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------- hud

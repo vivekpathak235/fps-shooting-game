@@ -1,0 +1,74 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const URL = process.env.URL || 'http://localhost:4182/';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1000, height: 600 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
+await p.click('#start');
+await sleep(700);
+const out = {};
+await p.evaluate(() => {
+  const f = window.__fps;
+  f.enterCar();
+  f.setCarMode('4H');
+  f.carTeleport(0, 420, 0);
+  f.simulate(0.3);
+});
+await sleep(250);
+await p.screenshot({ path: '/downloads/cam-stand.png' });
+out.speed = await p.evaluate(() => {
+  const f = window.__fps;
+  f.key('KeyW', true);
+  f.simulate(4.5);
+  return f.state().vehicle;
+});
+await sleep(250);
+await p.screenshot({ path: '/downloads/cam-speed.png' });
+out.turn = await p.evaluate(() => {
+  const f = window.__fps;
+  f.key('KeyA', true);
+  f.simulate(1.6);
+  const s = f.state().vehicle;
+  f.key('KeyA', false);
+  return s;
+});
+await sleep(250);
+await p.screenshot({ path: '/downloads/cam-turn.png' });
+out.close = await p.evaluate(() => {
+  const f = window.__fps;
+  f.vehicle.cameraMode = 1;
+  f.vehicle.camInit = false;
+  f.simulate(0.5);
+  return f.state().vehicle;
+});
+await sleep(250);
+await p.screenshot({ path: '/downloads/cam-close.png' });
+out.bonnet = await p.evaluate(() => {
+  const f = window.__fps;
+  f.vehicle.cameraMode = 2;
+  f.vehicle.camInit = false;
+  f.simulate(0.5);
+  return f.state().vehicle;
+});
+await sleep(250);
+await p.screenshot({ path: '/downloads/cam-bonnet.png' });
+out.slow = await p.evaluate(() => {
+  const f = window.__fps;
+  f.key('KeyW', false);
+  f.vehicle.cameraMode = 0;
+  f.vehicle.camInit = false;
+  f.key('KeyS', true);
+  f.simulate(2.5);
+  f.key('KeyS', false);
+  f.simulate(0.4);
+  return f.state().vehicle;
+});
+await sleep(250);
+await p.screenshot({ path: '/downloads/cam-slow.png' });
+out.errors = errs.slice(0, 3);
+console.log(JSON.stringify(out));
+await b.close();
