@@ -78,6 +78,8 @@ let ready = false;
 let fpsAccum = 0;
 let fpsFrames = 0;
 let fpsValue = 0;
+let lowFpsTicks = 0;
+let postDropped = false;
 let hudTimer = 0;
 let hitmarkT = 0;
 let spreadPx = 5;
@@ -328,6 +330,15 @@ function updateHud(dt) {
     hudTimer = 0;
     fpsValue = Math.round(fpsAccum / Math.max(1, fpsFrames));
     fpsEl.textContent = `${fpsValue} FPS`;
+    // if the phone cannot hold the post pass, drop it rather than stutter
+    if (post && post.enabled && !postDropped && isMobile && running) {
+      if (fpsValue > 0 && fpsValue < 26) lowFpsTicks++;
+      else lowFpsTicks = 0;
+      if (lowFpsTicks >= 5) {
+        post.enabled = false;
+        postDropped = true;
+      }
+    }
     fpsAccum = 0;
     fpsFrames = 0;
   }
