@@ -1,0 +1,27 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const URL = process.env.URL || 'http://localhost:4173/';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await p.goto(URL + '?touch=1', { waitUntil: 'networkidle2', timeout: 60000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 });
+await p.click('#start');
+await sleep(600);
+await p.evaluate(() => {
+  const { player, weapons, enemies } = window.__fps;
+  enemies.reset();
+  player.teleport(2, 12);
+  player.lookAt(0.3, -0.02);
+  weapons.switchTo('ak47');
+  window.__fps.advance(0.5);
+});
+await sleep(200);
+await p.screenshot({ path: '/downloads/fps-portrait-framing.png' });
+await p.click('#btnFullscreen');
+await sleep(900);
+await p.evaluate(() => { window.__fps.advance(0.2); });
+await sleep(200);
+await p.screenshot({ path: '/downloads/fps-fullscreen.png' });
+console.log('done');
+await b.close();

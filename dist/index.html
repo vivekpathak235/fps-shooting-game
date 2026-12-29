@@ -47,6 +47,14 @@
   #ammo .sep{opacity:.45;font-size:20px}
   #ammoRes{font-size:16px;opacity:.6}
   #ammo.low #ammoMag{color:#ff6a55}
+  #btnFullscreen{
+    position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));
+    width:34px;height:34px;border-radius:10px;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,14,18,.34);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(4px);
+    color:rgba(255,255,255,.72);cursor:pointer;padding:0;-webkit-appearance:none;
+  }
+  #btnFullscreen:active{background:rgba(255,255,255,.18)}
+  #btnFullscreen svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #weaponName{
     position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));
     font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:rgba(255,255,255,.55);
@@ -147,7 +155,7 @@
   body.touch #panel .sub.desktop{display:none}
   body.touch #hint{display:none}
 </style>
-  <script type="module" crossorigin src="./assets/index-adYvPlUP.js"></script>
+  <script type="module" crossorigin src="./assets/index-Byp2kdoT.js"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -158,6 +166,9 @@
     <div id="fps">-- FPS</div>
     <div id="ammo"><span id="ammoMag">30</span><span class="sep">/</span><span id="ammoRes">∞</span></div>
     <div id="weaponName">AK-47</div>
+    <button id="btnFullscreen" aria-label="Toggle fullscreen" title="Fullscreen">
+      <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+    </button>
     <div id="reload">RELOADING</div>
     <div id="hint">WASD move · Mouse look · Left click fire · R reload · Space jump</div>
   </div>

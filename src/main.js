@@ -14,6 +14,7 @@ const errBox = document.getElementById('err');
 const ammoEl = document.getElementById('ammo');
 const ammoMagEl = document.getElementById('ammoMag');
 const weaponNameEl = document.getElementById('weaponName');
+const fsBtn = document.getElementById('btnFullscreen');
 const ammoResEl = document.getElementById('ammoRes');
 const fpsEl = document.getElementById('fps');
 const reloadEl = document.getElementById('reload');
@@ -321,7 +322,7 @@ input.onLockChange = (locked) => {
   }
 };
 
-window.addEventListener('resize', () => {
+function resizeViewport() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   camera.aspect = w / h;
@@ -329,7 +330,55 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
   renderer.setSize(w, h, false);
   if (weapons) weapons.setAspect(w / h);
+}
+
+window.addEventListener('resize', resizeViewport);
+window.addEventListener('orientationchange', () => {
+  resizeViewport();
+  setTimeout(resizeViewport, 350); // the browser reports the old size for a moment
 });
+
+// ---- fullscreen ----
+const FS_ENTER = 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5';
+const FS_EXIT = 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5';
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsEnabled = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+function syncFsIcon() {
+  if (!fsBtn) return;
+  const path = fsBtn.querySelector('path');
+  if (path) path.setAttribute('d', fsElement() ? FS_EXIT : FS_ENTER);
+  fsBtn.title = fsElement() ? 'Exit fullscreen' : 'Fullscreen';
+  fsBtn.setAttribute('aria-label', fsBtn.title);
+}
+if (fsBtn) {
+  if (!fsEnabled()) {
+    fsBtn.style.display = 'none'; // browser has no fullscreen API (e.g. iPhone Safari)
+  } else {
+    fsBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        if (!fsElement()) {
+          const el = document.documentElement;
+          const req = el.requestFullscreen || el.webkitRequestFullscreen;
+          const p = req && req.call(el);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } else {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) exit.call(document);
+        }
+      } catch (_) {}
+    });
+  }
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
+    document.addEventListener(ev, () => {
+      syncFsIcon();
+      resizeViewport();
+      setTimeout(resizeViewport, 350);
+    });
+  }
+  syncFsIcon();
+}
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) running = false;

@@ -379,6 +379,10 @@ class Gun {
     this.autoReloadT = 0;
     this.bobPhase = 0;
     this.xScale = 1;
+    this.zOffset = 0;
+    this.yOffset = 0;
+    this.xOffset = 0;
+    this.scaleMul = 1;
 
     // muzzle flash for this weapon
     const flashMat = new THREE.MeshBasicMaterial({
@@ -550,9 +554,9 @@ class Gun {
     const equipDip = (1 - equip) * 0.35;
 
     m.group.position.set(
-      m.basePos.x * this.xScale + bobX + lookVel.x * 1.4,
-      m.basePos.y + bobY + reloadPosY - this.recoil * 0.012 - equipDip,
-      m.basePos.z + this.recoil * 0.055 + reloadPosZ
+      m.basePos.x * this.xScale + this.xOffset + bobX + lookVel.x * 1.4,
+      m.basePos.y + this.yOffset + bobY + reloadPosY - this.recoil * 0.012 - equipDip,
+      m.basePos.z + this.zOffset + this.recoil * 0.055 + reloadPosZ
     );
     m.group.rotation.set(
       m.baseRot.x + reloadRotX - this.recoil * 0.26 + lookVel.y * 0.6 - equipDip * 0.6,
@@ -661,7 +665,18 @@ export class WeaponSystem {
   setAspect(a) {
     this.camera.aspect = a;
     this.camera.updateProjectionMatrix();
-    for (const id of WEAPON_ORDER) this.guns[id].xScale = clamp(a / 1.7, 0.52, 1.05);
+    // On a portrait phone the gun is pulled back, dropped a little and scaled
+    // down so it stops sitting on top of the JUMP and FIRE buttons.
+    const portrait = a < 1.05;
+    for (const id of WEAPON_ORDER) {
+      const g = this.guns[id];
+      g.xScale = clamp(a / 1.7, portrait ? 0.26 : 0.52, 1.05);
+      g.zOffset = portrait ? -0.34 : 0;
+      g.yOffset = portrait ? -0.03 : 0;
+      g.xOffset = portrait ? 0.075 : 0;
+      g.scaleMul = portrait ? 0.74 : 1;
+      g.model.group.scale.setScalar((g.model.scale || 1) * g.scaleMul);
+    }
   }
 
   setEnvironment(env) {
