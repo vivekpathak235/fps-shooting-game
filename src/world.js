@@ -323,6 +323,13 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       return m;
     })(),
     road: mat('dirt', { roughness: 1, color: 0xcfc6b6 }),
+    roof: (() => {
+      const m = mat('metal', { metalness: 0.3, roughness: 0.95, color: 0x6a7078 });
+      m.roughnessMap = null;
+      m.metalnessMap = null;
+      m.envMapIntensity = 0.5;
+      return m;
+    })(),
   };
 
   // -------------------------------------------------------------------------
@@ -1120,7 +1127,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // expanded areas: village, quarry, bunker line, radio hill, open field, checkpoint
   // -------------------------------------------------------------------------
   // A house with a door gap, a gable roof and crates inside. rot is in radians.
-  function house(cx, cz, rot, w = 8, d = 6.5, h = 3.0, wall = M.wood, roofMat = M.metalDark) {
+  function house(cx, cz, rot, w = 8, d = 6.5, h = 3.0, wall = M.wood, roofMat = M.roof) {
     const y0 = terrainY(cx, cz);
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
@@ -1453,71 +1460,31 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       puddles.push({ x, z, r });
     }
     const merged = mergeGeometries(geos, false);
+    const ac = document.createElement('canvas');
+    ac.width = ac.height = 64;
+    const ag = ac.getContext('2d');
+    const arg = ag.createRadialGradient(32, 32, 4, 32, 32, 32);
+    arg.addColorStop(0, 'rgba(255,255,255,1)');
+    arg.addColorStop(0.62, 'rgba(255,255,255,0.85)');
+    arg.addColorStop(1, 'rgba(255,255,255,0)');
+    ag.fillStyle = arg;
+    ag.fillRect(0, 0, 64, 64);
+    const alphaTex = new THREE.CanvasTexture(ac);
     const water = new THREE.Mesh(
       merged,
       new THREE.MeshStandardMaterial({
-        color: 0x9fb8d2,
-        metalness: 0.15,
-        roughness: 0.06,
-        envMapIntensity: 2.6,
+        color: 0x5c6b7a,
+        metalness: 0.25,
+        roughness: 0.16,
+        envMapIntensity: 1.1,
+        alphaMap: alphaTex,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.42,
         depthWrite: false,
       })
     );
     water.receiveShadow = true;
     root.add(water);
-  }
-
-  // light shafts: soft additive quads leaning away from the sun
-  {
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 256;
-    const g2 = c.getContext('2d');
-    const grad = g2.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, 'rgba(255,226,180,0.95)');
-    grad.addColorStop(0.55, 'rgba(255,206,150,0.35)');
-    grad.addColorStop(1, 'rgba(255,200,140,0)');
-    g2.fillStyle = grad;
-    g2.fillRect(0, 0, 64, 256);
-    const side = g2.createLinearGradient(0, 0, 64, 0);
-    side.addColorStop(0, 'rgba(0,0,0,1)');
-    side.addColorStop(0.5, 'rgba(0,0,0,0)');
-    side.addColorStop(1, 'rgba(0,0,0,1)');
-    g2.globalCompositeOperation = 'destination-out';
-    g2.fillStyle = side;
-    g2.fillRect(0, 0, 64, 256);
-    const shaftTex = new THREE.CanvasTexture(c);
-    shaftTex.colorSpace = THREE.SRGBColorSpace;
-
-    const shaftGeos = [];
-    const spots = [];
-    for (let i = 0; i < 10; i++) spots.push([14 + arnd() * 14, 52 + i * 5.2]);
-    for (let i = 0; i < 6; i++) spots.push([-20 + arnd() * 40, 10 + arnd() * 40]);
-    for (const [x, z] of spots) {
-      const h = 7.5 + arnd() * 4.5;
-      const w = 2.0 + arnd() * 2.2;
-      const g = new THREE.PlaneGeometry(w, h);
-      g.rotateY((arnd() - 0.5) * 0.5);
-      g.rotateZ(-0.3);
-      g.translate(x, terrainY(x, z) + h * 0.3, z);
-      shaftGeos.push(g);
-    }
-    const shafts = new THREE.Mesh(
-      mergeGeometries(shaftGeos, false),
-      new THREE.MeshBasicMaterial({
-        map: shaftTex,
-        transparent: true,
-        opacity: 0.15,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      })
-    );
-    shafts.renderOrder = 3;
-    root.add(shafts);
   }
 
   // dust motes: a small point cloud that follows the player

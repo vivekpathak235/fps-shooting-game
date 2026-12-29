@@ -55,7 +55,7 @@ void main() {
       vec2 o = vec2(cos(a), sin(a)) * uTexel * 7.0;
       vec3 s = scene(uv + o);
       float l = dot(s, vec3(0.2126, 0.7152, 0.0722));
-      glow += s * smoothstep(0.62, 1.05, l);
+      glow += s * smoothstep(0.88, 1.35, l);
     }
     col += (glow / 8.0) * uBloom;
   }
@@ -103,7 +103,7 @@ export class PostFX {
         tScene: { value: this.target.texture },
         uTexel: { value: new THREE.Vector2(1 / size.x, 1 / size.y) },
         uTime: { value: 0 },
-        uBloom: { value: 0.42 },
+        uBloom: { value: 0.3 },
         uVignette: { value: 0.34 },
         uContrast: { value: 1.04 },
         uSaturation: { value: 1.12 },
