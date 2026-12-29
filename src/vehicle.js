@@ -106,12 +106,12 @@ export class Vehicle {
     const trim = mat(0x1a1f24, { metalness: 0.05, roughness: 0.85 });
     const rubber = mat(0x0d0e10, { metalness: 0.0, roughness: 0.95 });
     const glass = new THREE.MeshStandardMaterial({
-      color: 0x1f333c,
+      color: 0x17262d,
       metalness: 0.25,
       roughness: 0.07,
       transparent: true,
-      opacity: 0.66,
-      envMapIntensity: 0.45,
+      opacity: 0.82,
+      envMapIntensity: 0.5,
     });
     const chrome = mat(0xb9bec4, { metalness: 1.0, roughness: 0.26 });
     const head = new THREE.MeshStandardMaterial({
