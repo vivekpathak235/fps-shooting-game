@@ -331,7 +331,7 @@ await page.evaluate(() => {
   window.__fps.advance(0.4);
 });
 await sleep(300);
-await page.screenshot({ path: `${OUT}/fps-desktop-1.png` });
+if (!process.env.NOSHOTS) await page.screenshot({ path: `${OUT}/fps-desktop-1.png` });
 
 await page.evaluate(() => {
   window.__fps.setPos(-6, -2);
@@ -342,7 +342,7 @@ await page.evaluate(() => {
   window.__fps.advance(0.03);
   window.__fps.stopFire();
 });
-await page.screenshot({ path: `${OUT}/fps-desktop-2.png` });
+if (!process.env.NOSHOTS) await page.screenshot({ path: `${OUT}/fps-desktop-2.png` });
 
 const finalState = await st();
 check('no runtime errors after play', finalState.errors.length === 0, finalState.errors.slice(0, 3).join(' | '));

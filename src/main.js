@@ -87,11 +87,11 @@ function setReloading(on) {
   reloadEl.classList.toggle('on', on);
 }
 
-function onHit(hit) {
+function onHit(hit, damage) {
   hitmarkT = 0.09;
   hitmark.classList.add('on');
   crosshair.classList.add('hit');
-  return enemies && enemies.tryHit(hit) ? 'enemy' : undefined;
+  return enemies && enemies.tryHit(hit, damage) ? 'enemy' : undefined;
 }
 
 async function main() {
@@ -110,6 +110,7 @@ async function main() {
   });
   weapons.setEnvironment(scene.environment);
   weapons.setAspect(window.innerWidth / window.innerHeight);
+  player.weapons = weapons; // lets the player drive ADS zoom from the equipped gun
 
   // quality trim for phones
   if (isMobile) {
@@ -146,6 +147,11 @@ async function main() {
         weapon: weapons.activeId,
         weapons: weapons.debugState(),
         fps: fpsValue,
+        ads: player.adsT,
+        aiming: input.aiming,
+        fov: camera.fov,
+        recoilPending: player.recoilPending,
+        bounds: world.bounds,
         colliders: world.colliders.length,
         targets: world.targets.length,
         drawCalls: renderer.info.render.calls,
@@ -246,15 +252,43 @@ async function main() {
     getSensitivity() {
       return input.getSensitivity();
     },
+    setAdsSensitivity(v) {
+      return input.setAdsSensitivity(v);
+    },
+    getAdsSensitivity() {
+      return input.getAdsSensitivity();
+    },
+    setAds(on) {
+      input.aiming = !!on;
+      return input.aiming;
+    },
+    weaponInfo() {
+      return {
+        active: weapons.activeId,
+        adsT: weapons.adsT,
+        adsFov: weapons.active.config.adsFov,
+        damage: weapons.active.config.damage,
+        pitchKick: weapons.active.config.pitchKick,
+        yawKick: weapons.active.config.yawKick,
+        spread: weapons.active.config.spread,
+        adsSpread: weapons.active.config.adsSpread,
+        interval: weapons.active.config.interval,
+        recover: weapons.active.config.recover,
+      };
+    },
   };
 }
 
 function updateHud(dt) {
   if (weapons) {
+    const ads = player.adsT;
     const movingSpread = Math.min(1, player.horizontalSpeed / player.walkSpeed);
-    const target = 5 + movingSpread * 7 + Math.min(1, weapons.active.recoil) * 7 + (player.onGround ? 0 : 6);
+    const target =
+      (5 + movingSpread * 7 + Math.min(1, weapons.active.recoil) * 7 + (player.onGround ? 0 : 6)) *
+      (1 - ads * 0.55);
     spreadPx += (target - spreadPx) * Math.min(1, dt * 14);
     crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
+    crosshair.classList.toggle('ads', ads > 0.45);
   }
   if (hitmarkT > 0) {
     hitmarkT -= dt;
@@ -383,6 +417,33 @@ if (fsBtn) {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) running = false;
 });
+
+// ---- sensitivity sliders ----
+function wireSettings() {
+  const look = document.getElementById('sensLook');
+  const lookVal = document.getElementById('sensLookVal');
+  const ads = document.getElementById('sensAds');
+  const adsVal = document.getElementById('sensAdsVal');
+  if (look && lookVal) {
+    look.value = String(input.getSensitivity());
+    lookVal.textContent = Number(input.getSensitivity()).toFixed(2);
+    look.addEventListener('input', () => {
+      const v = input.setSensitivity(look.value);
+      lookVal.textContent = v.toFixed(2);
+    });
+    look.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+  if (ads && adsVal) {
+    ads.value = String(input.getAdsSensitivity());
+    adsVal.textContent = Number(input.getAdsSensitivity()).toFixed(2);
+    ads.addEventListener('input', () => {
+      const v = input.setAdsSensitivity(ads.value);
+      adsVal.textContent = v.toFixed(2);
+    });
+    ads.addEventListener('pointerdown', (e) => e.stopPropagation());
+  }
+}
+wireSettings();
 
 main().catch((e) => {
   errors.push(String(e && e.stack ? e.stack : e));

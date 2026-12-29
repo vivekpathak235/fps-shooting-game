@@ -252,7 +252,8 @@ export class Enemies {
       const d = minDist + this.rng() * (maxDist - minDist);
       const x = player.pos.x + Math.cos(a) * d;
       const z = player.pos.z + Math.sin(a) * d;
-      if (Math.abs(x) > 84 || Math.abs(z) > 84) continue;
+      const lim = (this.world.bounds || 84) - 8;
+      if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
       let blocked = false;
       for (const b of this.world.colliders) {
         if (
@@ -297,12 +298,12 @@ export class Enemies {
   }
 
   // returns true when the hit object belongs to an enemy
-  tryHit(hit) {
+  tryHit(hit, damage = 1) {
     let obj = hit.object;
     while (obj && !obj.userData.enemy) obj = obj.parent;
     const enemy = obj && obj.userData.enemy;
     if (!enemy || enemy.dead) return false;
-    const killed = enemy.damage(1, hit.point);
+    const killed = enemy.damage(damage, hit.point);
     if (killed) {
       audio.impact();
     } else {

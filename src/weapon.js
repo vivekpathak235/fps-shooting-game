@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp } from './utils.js';
+import { clamp, damp, lerp } from './utils.js';
 import { audio } from './audio.js';
 
 // ---------------------------------------------------------------------------
@@ -197,8 +197,11 @@ function buildPistol(M) {
     magRest: mag.position.clone(),
     trigger,
     muzzle: new THREE.Vector3(0, 0.014, -0.163),
+    ejectPort: new THREE.Vector3(0.016, 0.026, -0.03),
     basePos: new THREE.Vector3(0.15, -0.112, -0.42),
     baseRot: new THREE.Euler(0.015, -0.055, 0.012),
+    adsPos: new THREE.Vector3(0.0, -0.056, -0.4),
+    adsRot: new THREE.Euler(0.0, 0.0, 0.0),
     scale: 0.92,
   };
 }
@@ -274,8 +277,11 @@ function buildAK47(M) {
     magRest: mag.position.clone(),
     trigger,
     muzzle: new THREE.Vector3(0, 0.038, -0.485),
+    ejectPort: new THREE.Vector3(0.034, 0.034, -0.03),
     basePos: new THREE.Vector3(0.16, -0.15, -0.5),
     baseRot: new THREE.Euler(0.012, -0.05, 0.01),
+    adsPos: new THREE.Vector3(0.0, -0.079, -0.4),
+    adsRot: new THREE.Euler(0.0, 0.0, 0.0),
     scale: 1,
   };
 }
@@ -351,8 +357,11 @@ function buildM416(M) {
     magRest: mag.position.clone(),
     trigger,
     muzzle: new THREE.Vector3(0, 0.022, -0.495),
+    ejectPort: new THREE.Vector3(0.028, 0.03, -0.03),
     basePos: new THREE.Vector3(0.155, -0.145, -0.48),
     baseRot: new THREE.Euler(0.012, -0.05, 0.01),
+    adsPos: new THREE.Vector3(0.0, -0.109, -0.44),
+    adsRot: new THREE.Euler(0.0, 0.0, 0.0),
     scale: 1,
   };
 }
@@ -369,11 +378,18 @@ export const WEAPONS = {
     magSize: 30,
     interval: 0.1, // 600 rpm
     reloadTime: 2.45,
+    damage: 2,
     recoilKick: 1.0,
-    pitchKick: 0.03,
-    yawJitter: 0.012,
+    pitchKick: 0.038,
+    yawKick: 0.012,
+    // per-shot horizontal drift, scaled by yawKick: the AK walks left and right
+    yawPattern: [1, 0.55, -0.35, 1.15, 0.6, -0.5, 0.95, 0.15, 0.7, -0.45, 1.05, 0.35],
+    recover: 0.26, // share of the climb the gun settles back once you stop firing
     recoilDamp: 7,
-    spread: 0.0062,
+    spread: 0.0058,
+    adsSpread: 0.0016,
+    adsRecoil: 0.72,
+    adsFov: 46,
     flashScale: 1.45,
     sound: 'ak',
     build: buildAK47,
@@ -382,13 +398,19 @@ export const WEAPONS = {
     id: 'm416',
     name: 'M416',
     magSize: 30,
-    interval: 0.086, // ~700 rpm
+    interval: 0.082, // ~730 rpm
     reloadTime: 2.05,
+    damage: 1.5,
     recoilKick: 0.6,
-    pitchKick: 0.016,
-    yawJitter: 0.006,
+    pitchKick: 0.019,
+    yawKick: 0.0045,
+    yawPattern: [0.8, -0.5, 0.9, -0.7, 0.6, -0.8, 0.75, -0.45, 0.85, -0.6],
+    recover: 0.4,
     recoilDamp: 12,
-    spread: 0.0035,
+    spread: 0.0034,
+    adsSpread: 0.001,
+    adsRecoil: 0.7,
+    adsFov: 44,
     flashScale: 1.1,
     sound: 'm416',
     build: buildM416,
@@ -399,11 +421,17 @@ export const WEAPONS = {
     magSize: 12,
     interval: 0.13,
     reloadTime: 1.95,
+    damage: 1,
     recoilKick: 0.85,
-    pitchKick: 0.02,
-    yawJitter: 0.004,
+    pitchKick: 0.024,
+    yawKick: 0.005,
+    yawPattern: [1, -0.8, 0.9, -1.1, 0.7, -0.9],
+    recover: 0.45,
     recoilDamp: 9,
     spread: 0.0022,
+    adsSpread: 0.0008,
+    adsRecoil: 0.8,
+    adsFov: 54,
     flashScale: 0.9,
     sound: 'pistol',
     build: buildPistol,
@@ -472,7 +500,7 @@ class Gun {
     this.magOut = false;
     this.magIn = false;
     this.racked = false;
-    audio.magOut();
+    audio.magOut(this.config.sound);
     if (this.system.hooks.onReload) this.system.hooks.onReload(true);
     return true;
   }
@@ -498,25 +526,34 @@ class Gun {
     this.system.shots++;
     this.system.emitAmmo();
 
+    const ads = this.system.adsT; // 0 = hip fire, 1 = fully aimed
+    const cfg = this.config;
+
     // feel: visual kick, camera kick, flash, sound
-    this.recoil = Math.min(1.6, this.recoil + this.config.recoilKick);
+    this.recoil = Math.min(1.6, this.recoil + cfg.recoilKick);
     this.flashT = 0.055;
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI * 2;
-    const sc = this.config.flashScale * (0.85 + Math.random() * 0.4);
+    const sc = cfg.flashScale * (0.85 + Math.random() * 0.4);
     this.flash.scale.set(sc, sc, sc);
-    this.flashLight.intensity = 3.4 * this.config.flashScale;
-    audio.shot(this.config.sound);
+    this.flashLight.intensity = 3.4 * cfg.flashScale;
+    audio.shot(cfg.sound);
+    this.system.ejectCasing(this);
 
     if (player) {
-      player.pitch = clamp(player.pitch + this.config.pitchKick * (0.85 + Math.random() * 0.3), -1.45, 1.45);
-      player.yaw += (Math.random() - 0.5) * this.config.yawJitter;
+      // separate vertical climb and horizontal walk, both scaled down while aiming
+      const pattern = cfg.yawPattern;
+      const side = pattern[this.system.shots % pattern.length] || 1;
+      const recoilMul = 1 - (1 - cfg.adsRecoil) * ads;
+      const pitchKick = cfg.pitchKick * recoilMul * (0.92 + Math.random() * 0.16);
+      const yawKick = cfg.yawKick * recoilMul * side * (0.8 + Math.random() * 0.4);
+      player.addRecoil(pitchKick, yawKick, pitchKick * cfg.recover);
     }
 
     const origin = new THREE.Vector3();
     camera.getWorldPosition(origin);
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-    const spread = this.config.spread;
+    const spread = cfg.spread + (cfg.adsSpread - cfg.spread) * ads;
     dir.x += (Math.random() - 0.5) * spread;
     dir.y += (Math.random() - 0.5) * spread;
     dir.z += (Math.random() - 0.5) * spread;
@@ -526,7 +563,7 @@ class Gun {
     if (hits.length) {
       const hit = hits[0];
       this.system.hits++;
-      const result = this.system.hooks.onHit ? this.system.hooks.onHit(hit) : undefined;
+      const result = this.system.hooks.onHit ? this.system.hooks.onHit(hit, cfg.damage) : undefined;
       if (result !== 'enemy') {
         this.system.spawnImpact(hit.point, hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0), hit.object);
         audio.impact();
@@ -543,15 +580,15 @@ class Gun {
       const t = this.state.reloadT / this.config.reloadTime;
       if (!this.magOut && t > 0.12) {
         this.magOut = true;
-        audio.magOut();
+        audio.magOut(this.config.sound);
       }
       if (!this.magIn && t > 0.55) {
         this.magIn = true;
-        audio.magIn();
+        audio.magIn(this.config.sound);
       }
       if (!this.racked && t > 0.78) {
         this.racked = true;
-        audio.slide();
+        audio.slide(this.config.sound);
       }
       if (t >= 1) this.finishReload();
     } else if (this.autoReloadT > 0) {
@@ -575,13 +612,15 @@ class Gun {
     }
   }
 
-  // pose for this frame: sway, bob, recoil and reload
+  // pose for this frame: sway, bob, recoil, reload and the aim-down-sights blend
   applyPose(dt, player, equipT, lookVel) {
     const m = this.model;
+    const ads = this.system.adsT;
+    const hip = 1 - ads;
     const moving = player && player.horizontalSpeed > 0.6 && player.onGround;
     if (moving) this.bobPhase += dt * (5.6 + player.horizontalSpeed * 0.5);
-    const bobX = Math.sin(this.bobPhase) * (moving ? 0.006 : 0.0012);
-    const bobY = Math.abs(Math.cos(this.bobPhase)) * (moving ? 0.005 : 0.0009);
+    const bobX = Math.sin(this.bobPhase) * (moving ? 0.006 : 0.0012) * (1 - ads * 0.85);
+    const bobY = Math.abs(Math.cos(this.bobPhase)) * (moving ? 0.005 : 0.0009) * (1 - ads * 0.85);
 
     let reloadRotX = 0;
     let reloadRotZ = 0;
@@ -602,15 +641,21 @@ class Gun {
     const equip = 1 - clamp(equipT / 0.4, 0, 1); // 0 right after a switch, 1 when settled
     const equipDip = (1 - equip) * 0.35;
 
+    // hip anchor carries the portrait framing offsets; the ADS anchor is centred on the sights
+    const baseX = m.basePos.x * this.xScale + this.xOffset;
+    const baseY = m.basePos.y + this.yOffset;
+    const baseZ = m.basePos.z + this.zOffset;
+    const kick = 1 - ads * 0.55;
+
     m.group.position.set(
-      m.basePos.x * this.xScale + this.xOffset + bobX + lookVel.x * 1.4,
-      m.basePos.y + this.yOffset + bobY + reloadPosY - this.recoil * 0.012 - equipDip,
-      m.basePos.z + this.zOffset + this.recoil * 0.055 + reloadPosZ
+      lerp(baseX, m.adsPos.x, ads) + bobX + lookVel.x * 1.4 * hip,
+      lerp(baseY, m.adsPos.y, ads) + bobY + reloadPosY - this.recoil * 0.012 * kick - equipDip,
+      lerp(baseZ, m.adsPos.z, ads) + this.recoil * 0.055 * kick + reloadPosZ
     );
     m.group.rotation.set(
-      m.baseRot.x + reloadRotX - this.recoil * 0.26 + lookVel.y * 0.6 - equipDip * 0.6,
-      m.baseRot.y + lookVel.x * 0.9,
-      m.baseRot.z + reloadRotZ + bobX * 0.8
+      lerp(m.baseRot.x, m.adsRot.x, ads) + reloadRotX - this.recoil * 0.26 * kick + lookVel.y * 0.6 * hip - equipDip * 0.6,
+      lerp(m.baseRot.y, m.adsRot.y, ads) + lookVel.x * 0.9 * hip,
+      lerp(m.baseRot.z, m.adsRot.z, ads) + reloadRotZ + bobX * 0.8
     );
     m.slide.position.z = Math.min(1, this.recoil) * 0.042;
     if (m.trigger) m.trigger.rotation.x = 0.25 + Math.min(1, this.recoil) * 0.35;
@@ -634,7 +679,9 @@ export class WeaponSystem {
     this.mats = makeMats(world.surfaces, world.plasticMaps);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.01, 12);
+    this.baseFov = 50;
+    this.adsFov = 44; // the weapon view narrows a little with the sights
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, 1, 0.01, 12);
     this.scene.add(this.camera);
 
     this.guns = {};
@@ -661,8 +708,14 @@ export class WeaponSystem {
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
 
     this._buildSparks();
+    this._buildCasings();
     this.emitAmmo();
     this.emitWeapon();
+  }
+
+  // 0 = hip fire, 1 = fully aimed. Driven from the player each frame.
+  get adsT() {
+    return this._adsT || 0;
   }
 
   get active() {
@@ -694,7 +747,7 @@ export class WeaponSystem {
     this.activeId = id;
     this.active.setVisible(true);
     this.equipT = 0.4;
-    audio.slide();
+    audio.slide(this.guns[id].config.sound);
     this.emitAmmo();
     this.emitWeapon();
     if (this.hooks.onReload) this.hooks.onReload(false);
@@ -731,6 +784,67 @@ export class WeaponSystem {
   setEnvironment(env) {
     this.scene.environment = env || null;
     this.scene.environmentIntensity = 1.0;
+  }
+
+  _buildCasings() {
+    const N = 8;
+    this.casingGeo = new THREE.BoxGeometry(0.011, 0.011, 0.03);
+    this.casingMat = new THREE.MeshStandardMaterial({ color: 0xc9a02a, metalness: 0.9, roughness: 0.32 });
+    this.casings = new THREE.InstancedMesh(this.casingGeo, this.casingMat, N);
+    this.casings.frustumCulled = false;
+    this.casings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.casings);
+    this._casingDummy = new THREE.Object3D();
+    this._casingDummy.scale.setScalar(0.0001);
+    this._casingDummy.updateMatrix();
+    for (let i = 0; i < N; i++) this.casings.setMatrixAt(i, this._casingDummy.matrix);
+    this.casings.instanceMatrix.needsUpdate = true;
+    this.casingList = [];
+    for (let i = 0; i < N; i++) this.casingList.push({ life: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Euler(), spin: new THREE.Vector3() });
+    this.casingNext = 0;
+  }
+
+  // A spent case leaves the ejection port on every shot.
+  ejectCasing(gun) {
+    const c = this.casingList[this.casingNext];
+    this.casingNext = (this.casingNext + 1) % this.casingList.length;
+    const group = gun.model.group;
+    group.updateMatrixWorld();
+    c.pos.copy(gun.model.ejectPort || new THREE.Vector3(0.03, 0.03, -0.03));
+    group.localToWorld(c.pos);
+    c.vel.set(0.9 + Math.random() * 0.5, 0.7 + Math.random() * 0.4, 0.25 + Math.random() * 0.35);
+    c.rot.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    c.spin.set(9 + Math.random() * 8, 6 + Math.random() * 8, 4 + Math.random() * 6);
+    c.life = 0.75;
+  }
+
+  _updateCasings(dt) {
+    let live = false;
+    const d = this._casingDummy;
+    for (let i = 0; i < this.casingList.length; i++) {
+      const c = this.casingList[i];
+      if (c.life <= 0) {
+        d.scale.setScalar(0.0001);
+        d.position.set(0, -10, 0);
+        d.updateMatrix();
+        this.casings.setMatrixAt(i, d.matrix);
+        continue;
+      }
+      live = true;
+      c.life -= dt;
+      c.vel.y -= 7.5 * dt;
+      c.pos.addScaledVector(c.vel, dt);
+      c.rot.x += c.spin.x * dt;
+      c.rot.y += c.spin.y * dt;
+      c.rot.z += c.spin.z * dt;
+      d.position.copy(c.pos);
+      d.rotation.copy(c.rot);
+      d.scale.setScalar(Math.min(1, c.life * 3));
+      d.updateMatrix();
+      this.casings.setMatrixAt(i, d.matrix);
+    }
+    if (live || this._casingWasLive) this.casings.instanceMatrix.needsUpdate = true;
+    this._casingWasLive = live;
   }
 
   _buildSparks() {
@@ -785,6 +899,13 @@ export class WeaponSystem {
 
   update(dt, player) {
     if (this.equipT > 0) this.equipT = Math.max(0, this.equipT - dt);
+    this._adsT = player && typeof player.adsT === 'number' ? player.adsT : 0;
+    const wfov = lerp(this.baseFov, this.adsFov, this._adsT);
+    if (Math.abs(this.camera.fov - wfov) > 0.01) {
+      this.camera.fov = wfov;
+      this.camera.updateProjectionMatrix();
+    }
+    this._updateCasings(dt);
 
     // weapon switching: 1/2/3 select, Q cycles (desktop), SWAP button (touch)
     const k = this.input.keys;
@@ -844,6 +965,7 @@ export class WeaponSystem {
       hits: this.hits,
       mag: this.active.state.mag,
       reloading: this.active.state.reloading,
+      adsT: this.adsT,
       guns: WEAPON_ORDER.reduce((acc, id) => {
         acc[id] = { mag: this.guns[id].state.mag, magSize: WEAPONS[id].magSize, reloading: this.guns[id].state.reloading, visible: this.guns[id].visible };
         return acc;

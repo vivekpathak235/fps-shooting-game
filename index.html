@@ -33,6 +33,10 @@
   #crosshair .r{width:8px;height:2px;top:-1px;left:var(--spread)}
   #crosshair .dot{width:2px;height:2px;left:-1px;top:-1px;border-radius:50%;background:rgba(255,255,255,.95)}
   #crosshair.hit i{background:#ff5b4a}
+  #crosshair{transition:opacity .12s}
+  #crosshair.ads{opacity:.35}
+  #crosshair.ads i.t,#crosshair.ads i.b,#crosshair.ads i.l,#crosshair.ads i.r{opacity:.35}
+  #crosshair.ads .dot{background:#ff5b4a;width:3px;height:3px;left:-1.5px;top:-1.5px}
 
   #fps{
     position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top));
@@ -109,16 +113,20 @@
     width:92px;height:92px;background:rgba(226,90,64,.26);border-color:rgba(255,140,110,.5);
   }
   #btnReload{
-    right:calc(126px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom));
     width:60px;height:60px;
   }
   #btnJump{
-    right:calc(24px + env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom));
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(170px + env(safe-area-inset-bottom));
     width:60px;height:60px;
   }
   #btnSwap{
-    right:calc(126px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));
     width:60px;height:60px;font-size:11px;
+  }
+  #btnAds{
+    right:calc(24px + env(safe-area-inset-right));bottom:calc(130px + env(safe-area-inset-bottom));
+    width:62px;height:62px;font-size:11px;background:rgba(120,180,235,.18);border-color:rgba(160,205,255,.45);
   }
   #btnSprint{
     right:calc(126px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
@@ -148,6 +156,21 @@
   #start:active{transform:translateY(1px)}
   #loadbar{width:200px;height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin:18px auto 0;overflow:hidden}
   #loadfill{height:100%;width:0%;background:linear-gradient(90deg,#8fb6cf,#e8f2f8);transition:width .2s}
+  #settings{
+    display:grid;gap:8px;justify-content:center;margin:0 0 18px;
+    font:500 12px/1.4 ui-sans-serif,system-ui;color:rgba(255,255,255,.72)
+  }
+  #settings label{display:flex;align-items:center;gap:10px;justify-content:space-between}
+  #settings input[type=range]{
+    -webkit-appearance:none;appearance:none;width:150px;height:3px;border-radius:2px;
+    background:rgba(255,255,255,.25);outline:none;pointer-events:auto
+  }
+  #settings input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#e8f2f8;
+    border:1px solid rgba(0,0,0,.35);cursor:pointer
+  }
+  #settings input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#e8f2f8}
+  #settings b{font:600 12px/1 ui-monospace,Menlo,monospace;color:#fff;min-width:34px;text-align:right}
   #err{color:#ff8a76;font:500 12px/1.5 ui-monospace,monospace;margin-top:12px;white-space:pre-wrap;text-align:left;max-height:120px;overflow:auto}
   .touchOnly{display:none}
   body.touch .touchOnly{display:grid}
@@ -169,7 +192,7 @@
       <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
     </button>
     <div id="reload">RELOADING</div>
-    <div id="hint">WASD move · Mouse look · Left click fire · R reload · Space jump</div>
+    <div id="hint">WASD move · Mouse look · Left click fire · Right click aim · R reload · Space jump</div>
   </div>
 
   <div id="touch">
@@ -178,6 +201,7 @@
     <div class="tbtn" id="btnReload">RELOAD</div>
     <div class="tbtn" id="btnJump">JUMP</div>
     <div class="tbtn" id="btnSwap">SWAP</div>
+    <div class="tbtn" id="btnAds">ADS</div>
   </div>
 
   <div id="overlay">
@@ -188,6 +212,7 @@
         <b>WASD</b><span>move</span>
         <b>Mouse</b><span>look</span>
         <b>Left click</b><span>fire</span>
+        <b>Right click / Shift</b><span>aim down sights</span>
         <b>R</b><span>reload</span>
         <b>Space</b><span>jump</span>
         <b>1 / 2 / 3</b><span>AK-47 · M416 · pistol</span>
@@ -198,6 +223,11 @@
         <b>Drag screen</b><span>look</span>
         <b>FIRE</b><span>hold to shoot</span>
         <b>FIRE + drag</b><span>shoot and aim together</span>
+        <b>ADS</b><span>hold to aim, drag to control recoil</span>
+      </div>
+      <div id="settings">
+        <label for="sensLook">Look speed <input id="sensLook" type="range" min="0.3" max="2.5" step="0.05" value="1" /><b id="sensLookVal">1.00</b></label>
+        <label for="sensAds">Aim (ADS) speed <input id="sensAds" type="range" min="0.2" max="1.5" step="0.05" value="0.65" /><b id="sensAdsVal">0.65</b></label>
       </div>
       <button id="start">Click to play</button>
       <div id="loadbar"><div id="loadfill"></div></div>

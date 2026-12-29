@@ -7,6 +7,7 @@ const BASE = import.meta.env.BASE_URL || './';
 const MAP = 240;
 const SEG = 200;
 const HALF = MAP / 2;
+const BOUND = 92; // playable half-extent: the invisible wall sits just outside it
 
 // ---------------------------------------------------------------------------
 // texture loading
@@ -1029,7 +1030,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   scene.add(hemi);
 
   // invisible boundary so the player cannot leave the map
-  const B = 92;
+  const B = BOUND + 2;
   for (const [x, z, w, d] of [
     [0, B, 2 * B, 1],
     [0, -B, 2 * B, 1],
@@ -1061,6 +1062,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
 
   return {
     scene,
+    bounds: BOUND,
     surfaces: tex,
     plasticMaps: { normal: M.plastic.normalMap, rough: M.plastic.roughnessMap },
     terrainY,

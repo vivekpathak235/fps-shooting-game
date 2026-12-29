@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp } from './utils.js';
+import { clamp, damp, lerp } from './utils.js';
 import { audio } from './audio.js';
 
 const RADIUS = 0.36;
@@ -9,6 +9,7 @@ const STEP_UP = 0.44;
 const WALK_SPEED = 4.55;
 const GRAVITY = 22;
 const JUMP_V = 6.3;
+const BASE_FOV = 76;
 
 export class Player {
   constructor(camera, world, input) {
@@ -33,8 +34,31 @@ export class Player {
     this.fallSpeed = 0;
     this.surface = 'grass';
 
+    // aiming down sights
+    this.weapons = null; // set by main once the weapon system exists
+    this.adsT = 0;
+    this.baseFov = BASE_FOV;
+
+    // recoil: the kick lands on the real aim so a drag can cancel it; a slice
+    // settles back once the player stops shooting and stops dragging
+    this.recoilPending = 0;
+    this.sinceFire = 9;
+    this.sinceLook = 9;
+    this.recoilPitchTotal = 0;
+    this.recoilYawTotal = 0;
+
     camera.rotation.order = 'YXZ';
     this.syncCamera(0);
+  }
+
+  // Called by the active gun on every shot.
+  addRecoil(pitchKick, yawKick, settle = 0) {
+    this.pitch = clamp(this.pitch + pitchKick, -1.45, 1.45);
+    this.yaw += yawKick;
+    this.recoilPitchTotal += pitchKick;
+    this.recoilYawTotal += yawKick;
+    this.recoilPending = Math.min(0.4, this.recoilPending + settle);
+    this.sinceFire = 0;
   }
 
   get eyePosition() {
@@ -116,15 +140,42 @@ export class Player {
   update(dt) {
     const look = this.input.consumeLook();
     this.lastLook = look;
-    const sens = 0.0022;
+
+    // aim down sights: hold right mouse / Shift on desktop, hold ADS on touch
+    const gun = this.weapons ? this.weapons.active : null;
+    const reloading = gun ? gun.state.reloading : false;
+    const wantAds = this.input.aiming && !reloading;
+    this.adsT = damp(this.adsT, wantAds ? 1 : 0, 16, dt);
+    if (this.adsT < 0.002) this.adsT = 0;
+    if (this.adsT > 0.998) this.adsT = 1;
+    const fov = lerp(this.baseFov, gun ? gun.config.adsFov : 60, this.adsT);
+    if (Math.abs(this.camera.fov - fov) > 0.01) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    const adsSens = lerp(1, this.input.sensitivity.ads, this.adsT);
+    const sens = 0.0022 * adsSens;
+    if (look.x !== 0 || look.y !== 0) this.sinceLook = 0;
+    else this.sinceLook += dt;
     this.yaw -= look.x * sens;
     this.pitch = clamp(this.pitch - look.y * sens, -1.45, 1.45);
+
+    // recoil settle: only once the trigger and the drag are both released, so a
+    // compensating drag is never fought by the gun
+    this.sinceFire += dt;
+    if (this.recoilPending > 0 && this.sinceFire > 0.12 && this.sinceLook > 0.14) {
+      const back = Math.min(this.recoilPending, this.recoilPending * 5.5 * dt);
+      this.pitch = clamp(this.pitch - back, -1.45, 1.45);
+      this.recoilPending -= back;
+    }
 
     const axis = this.input.axis();
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const wish = forward.multiplyScalar(axis.y).add(right.multiplyScalar(axis.x));
     if (wish.lengthSq() > 1) wish.normalize();
+    if (this.adsT > 0) wish.multiplyScalar(lerp(1, 0.62, this.adsT));
 
     if (this.input.consumeJump() && this.onGround) {
       this.vel.y = JUMP_V;
@@ -137,8 +188,9 @@ export class Player {
     for (let i = 0; i < steps; i++) this.step(h, wish);
 
     // keep inside the map even if a collider is missed
-    this.pos.x = clamp(this.pos.x, -90, 90);
-    this.pos.z = clamp(this.pos.z, -90, 90);
+    const bound = this.world.bounds || 90;
+    this.pos.x = clamp(this.pos.x, -bound, bound);
+    this.pos.z = clamp(this.pos.z, -bound, bound);
 
     this.horizontalSpeed = Math.hypot(this.vel.x, this.vel.z);
 

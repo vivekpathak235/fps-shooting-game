@@ -125,17 +125,31 @@ export class AudioFX {
     osc.stop(t + dur + 0.02);
   }
 
-  magOut() {
-    this._click(420, 0.06, 0.22);
-    setTimeout(() => this._click(180, 0.05, 0.14), 60);
+  // Reload stages carry a per-weapon voice: the AK is heavy steel, the M416 is
+  // lighter polymer, the pistol is small and quick.
+  _reloadVoice(profile = 'pistol') {
+    const table = {
+      ak: { out: [330, 0.075, 0.26, 150, 0.06, 0.18], in: [215, 0.06, 0.3, 520, 0.05, 0.22], slide: [640, 0.04, 0.2, 240, 0.06, 0.26], delay: [70, 60] },
+      m416: { out: [520, 0.05, 0.2, 220, 0.045, 0.14], in: [300, 0.045, 0.24, 760, 0.035, 0.16], slide: [980, 0.03, 0.16, 340, 0.045, 0.2], delay: [48, 42] },
+      pistol: { out: [470, 0.045, 0.2, 210, 0.04, 0.13], in: [270, 0.04, 0.22, 700, 0.03, 0.15], slide: [1100, 0.028, 0.15, 330, 0.04, 0.19], delay: [44, 40] },
+    };
+    return table[profile] || table.pistol;
   }
-  magIn() {
-    this._click(240, 0.05, 0.25);
-    setTimeout(() => this._click(620, 0.04, 0.18), 45);
+
+  magOut(profile) {
+    const v = this._reloadVoice(profile);
+    this._click(v.out[0], v.out[1], v.out[2]);
+    setTimeout(() => this._click(v.out[3], v.out[4], v.out[5]), v.delay[0]);
   }
-  slide() {
-    this._click(900, 0.03, 0.18, 'sawtooth');
-    setTimeout(() => this._click(300, 0.05, 0.22), 55);
+  magIn(profile) {
+    const v = this._reloadVoice(profile);
+    this._click(v.in[0], v.in[1], v.in[2]);
+    setTimeout(() => this._click(v.in[3], v.in[4], v.in[5]), v.delay[1]);
+  }
+  slide(profile) {
+    const v = this._reloadVoice(profile);
+    this._click(v.slide[0], v.slide[1], v.slide[2], 'sawtooth');
+    setTimeout(() => this._click(v.slide[3], v.slide[4], v.slide[5]), v.delay[0] + 10);
   }
   empty() {
     this._click(1400, 0.03, 0.14);

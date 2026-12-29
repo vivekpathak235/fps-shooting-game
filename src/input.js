@@ -8,6 +8,7 @@ export class Input {
     this.lookX = 0;
     this.lookY = 0;
     this.firing = false;
+    this.aiming = false;
     this.jumpQueued = false;
     this.reloadQueued = false;
     this.swapQueued = false;
@@ -23,14 +24,18 @@ export class Input {
     this._stickPointer = null;
     this._stickCenter = { x: 0, y: 0 };
     this._firePointer = null;
+    this._adsPointer = null;
     this._fireLast = { x: 0, y: 0 };
     this.fireHeld = false;
     this.fireDragDistance = 0;
     this.LOOK_BASE = 1.35; // pixels -> camera movement
-    this.sensitivity = { look: 1 }; // tunable multiplier, see setSensitivity()
+    // look = hip-fire look speed, ads = multiplier applied while aiming
+    this.sensitivity = { look: 1, ads: 0.65 };
     try {
       const saved = parseFloat(localStorage.getItem('fps.lookSensitivity'));
       if (Number.isFinite(saved) && saved > 0) this.sensitivity.look = clamp(saved, 0.2, 3);
+      const savedAds = parseFloat(localStorage.getItem('fps.adsSensitivity'));
+      if (Number.isFinite(savedAds) && savedAds > 0) this.sensitivity.ads = clamp(savedAds, 0.2, 1.5);
     } catch (_) {}
     this._bind();
   }
@@ -54,6 +59,19 @@ export class Input {
     return this.sensitivity.look;
   }
 
+  setAdsSensitivity(value) {
+    const v = clamp(Number(value) || 0.65, 0.2, 1.5);
+    this.sensitivity.ads = v;
+    try {
+      localStorage.setItem('fps.adsSensitivity', String(v));
+    } catch (_) {}
+    return v;
+  }
+
+  getAdsSensitivity() {
+    return this.sensitivity.ads;
+  }
+
   _bind() {
     const c = this.canvas;
 
@@ -63,15 +81,21 @@ export class Input {
       this.keys.add(e.code);
       if (e.code === 'Space') this.jumpQueued = true;
       if (e.code === 'KeyR') this.reloadQueued = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.aiming = true;
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.aiming = false;
+    });
     addEventListener('blur', () => this.keys.clear());
 
     c.addEventListener('mousedown', (e) => {
       if (e.button === 0) this.firing = true;
+      if (e.button === 2) this.aiming = true; // right mouse holds the sights
     });
     addEventListener('mouseup', (e) => {
       if (e.button === 0) this.firing = false;
+      if (e.button === 2) this.aiming = false;
     });
     addEventListener('mousemove', (e) => {
       if (!this.locked) return;
@@ -193,7 +217,10 @@ export class Input {
       this._firePointer = null;
       this.firing = false;
       this.fireHeld = false;
+      this.aiming = false;
       if (fire) fire.classList.remove('on');
+      const adsBtn = document.getElementById('btnAds');
+      if (adsBtn) adsBtn.classList.remove('on');
     });
     const reload = document.getElementById('btnReload');
     if (reload) reload.addEventListener('pointerdown', (e) => {
@@ -205,6 +232,28 @@ export class Input {
       e.preventDefault();
       this.jumpQueued = true;
     });
+    const ads = document.getElementById('btnAds');
+    if (ads) {
+      ads.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this._adsPointer = e.pointerId;
+        this.aiming = true;
+        ads.classList.add('on');
+        try {
+          ads.setPointerCapture(e.pointerId);
+        } catch (_) {}
+      });
+      const endAds = (e) => {
+        if (!e || this._adsPointer === null || e.pointerId !== this._adsPointer) return;
+        this._adsPointer = null;
+        this.aiming = false;
+        ads.classList.remove('on');
+      };
+      ads.addEventListener('pointerup', endAds);
+      ads.addEventListener('pointercancel', endAds);
+      addEventListener('pointerup', endAds);
+      addEventListener('pointercancel', endAds);
+    }
     const swap = document.getElementById('btnSwap');
     if (swap) swap.addEventListener('pointerdown', (e) => {
       e.preventDefault();
