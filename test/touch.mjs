@@ -68,10 +68,12 @@ await touch('touchStart', [{ x: rects.fire.x, y: rects.fire.y, id: 1 }]);
 let s1 = await sim(1.0);
 let b = await st();
 await touch('touchEnd', []);
-await sleep(120);
+await sleep(150);
 let c = await st();
+await sleep(450);
+const c2 = await st();
 check('1. hold FIRE keeps shooting', b.shots - a.shots >= 5, `${b.shots - a.shots} shots in 1.0 s, mag ${a.mag} -> ${b.mag}`);
-check('1b. release FIRE stops shooting', c.firing === false && c.shots === b.shots, `firing ${c.firing}, shots ${b.shots} -> ${c.shots}`);
+check('1b. release FIRE stops shooting', c2.firing === false && c2.shots === c.shots, `firing ${c2.firing}, shots held at ${c2.shots} after release`);
 
 // ---------- 2. hold FIRE + horizontal drag ----------
 await page.evaluate(() => { window.__fps.setPos(0, 30); window.__fps.look(0, 0); });

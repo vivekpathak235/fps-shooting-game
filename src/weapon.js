@@ -546,7 +546,7 @@ class Gun {
       else if (t >= 0.5 && t < 0.72) magOffset = -0.16 + ((t - 0.5) / 0.22) * 0.16;
     }
 
-    const equip = clamp(equipT / 0.4, 0, 1);
+    const equip = 1 - clamp(equipT / 0.4, 0, 1); // 0 right after a switch, 1 when settled
     const equipDip = (1 - equip) * 0.35;
 
     m.group.position.set(
