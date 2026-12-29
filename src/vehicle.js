@@ -102,7 +102,7 @@ export class Vehicle {
     const root = new THREE.Group();
     root.name = 'suv';
 
-    const paint = mat(0x1d4a3c, { metalness: 0.22, roughness: 0.45 });
+    const paint = mat(0x1d4a3c, { metalness: 0.05, roughness: 0.62 });
     const trim = mat(0x1a1f24, { metalness: 0.05, roughness: 0.85 });
     const rubber = mat(0x0d0e10, { metalness: 0.0, roughness: 0.95 });
     const glass = new THREE.MeshStandardMaterial({
@@ -165,7 +165,15 @@ export class Vehicle {
 
     // black cladding: rocker panels, arch flares, wheel-arch liners
     for (const sx of [-1, 1]) {
-      add('trim', box(0.07, 0.16, 3.4), sx * 0.95, 0.79, 0);
+      add('trim', box(0.05, 0.1, 3.3), sx * 0.95, 0.76, 0);
+      // pressed shoulder over each arch
+      add('paint', box(0.06, 0.3, 1.22), sx * 0.965, 1.0, -AXLE);
+      add('paint', box(0.06, 0.3, 1.22), sx * 0.965, 1.0, AXLE);
+      // side vent behind the front arch
+      add('trim', box(0.035, 0.12, 0.3), sx * 0.958, 1.14, -1.02);
+      for (let i = 0; i < 2; i++) add('chrome', box(0.045, 0.018, 0.24), sx * 0.962, 1.11 + i * 0.06, -1.02);
+      // fuel filler on the left rear flank
+      if (sx < 0) add('chrome', new THREE.CylinderGeometry(0.085, 0.085, 0.03, 12), sx * 0.955, 1.1, 1.42, 0, 0, Math.PI / 2);
       add('trim', box(0.16, 0.34, 1.1), sx * 0.97, 1.06, -AXLE);
       add('trim', box(0.16, 0.34, 1.1), sx * 0.97, 1.06, AXLE);
       add('trim', box(0.3, 0.07, 1.9), sx * 0.95, 0.63, 0.05); // side step
@@ -332,7 +340,7 @@ export class Vehicle {
     })();
 
     this.wheels = [];
-    const rimMat = mat(0x5d6369, { metalness: 0.75, roughness: 0.45 });
+    const rimMat = mat(0x2a2e32, { metalness: 0.35, roughness: 0.6 });
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const holder = new THREE.Group();
