@@ -102,16 +102,16 @@ export class Vehicle {
     const root = new THREE.Group();
     root.name = 'suv';
 
-    const paint = mat(0x1d4a3c, { metalness: 0.05, roughness: 0.62 });
-    const trim = mat(0x1a1f24, { metalness: 0.05, roughness: 0.85 });
+    const paint = mat(0x1d4a3c, { metalness: 0.0, roughness: 0.95, envMapIntensity: 0.1 });
+    const trim = mat(0x1a1f24, { metalness: 0.05, roughness: 0.85, envMapIntensity: 0.15 });
     const rubber = mat(0x0d0e10, { metalness: 0.0, roughness: 0.95 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x17262d,
-      metalness: 0.25,
-      roughness: 0.07,
+      metalness: 0.05,
+      roughness: 0.35,
       transparent: true,
       opacity: 0.82,
-      envMapIntensity: 0.5,
+      envMapIntensity: 0.22,
     });
     const chrome = mat(0xb9bec4, { metalness: 1.0, roughness: 0.26 });
     const head = new THREE.MeshStandardMaterial({
@@ -146,16 +146,19 @@ export class Vehicle {
 
     // main tub, bonnet and greenhouse (nose points at -z)
     add('paint', box(1.9, 0.7, 4.5), 0, 1.06, 0);
+    // solid engine bay: the body was open here, so the sky showed through a
+    // slot between the bonnet's front edge and the nose rail
+    add('paint', box(1.86, 0.26, 1.45), 0, 1.42, -1.55);
+    add('paint', box(1.86, 0.3, 0.4), 0, 1.42, -1.02);
     // bonnet slopes down toward the nose and ends in a leading edge
     add('paint', box(1.8, 0.16, 1.4), 0, 1.50, -1.56, -0.09);
-    add('trim', box(1.8, 0.014, 0.03), 0, 1.452, -2.16); // bonnet front shut line
-    add('paint', box(0.9, 0.06, 1.0), 0, 1.585, -1.56, -0.09); // power bulge
+
     add('paint', box(1.74, 0.74, 2.4), 0, 1.56, 0.34);
     add('paint', box(1.8, 0.15, 2.5), 0, 1.99, 0.34);
     // nose built around a real grille opening: corner blocks and rails, so the
     // grille is a recess rather than a detail painted onto a flat panel
-    for (const sx of [-1, 1]) add('paint', box(0.34, 0.5, 0.18), sx * 0.78, 1.2, -2.21);
-    add('paint', box(1.24, 0.08, 0.18), 0, 1.42, -2.21);
+    for (const sx of [-1, 1]) add('paint', box(0.34, 0.44, 0.18), sx * 0.78, 1.2, -2.21);
+    add('paint', box(1.24, 0.08, 0.18), 0, 1.36, -2.21);
     add('paint', box(1.24, 0.12, 0.18), 0, 0.99, -2.21);
     // bonnet bulge and fender tops
     add('paint', box(0.26, 0.26, 1.44), 0.92, 1.47, -1.52);
