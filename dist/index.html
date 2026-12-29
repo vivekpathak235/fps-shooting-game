@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#0b0e12" />
+<title>Ridge Outpost — FPS Prototype</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23222a33'/%3E%3Cpath d='M16 7v7M16 18v7M7 16h7M18 16h7' stroke='%23e8f2f8' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --hud: rgba(255,255,255,0.92);
+    --hud-dim: rgba(255,255,255,0.55);
+    --spread: 5px;
+    --accent: #d8e2ea;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;overflow:hidden;background:#0b0e12;color:var(--hud);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+    touch-action:none;overscroll-behavior:none;
+  }
+  #game{display:block;width:100%;height:100%;position:fixed;inset:0}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+  #crosshair{position:absolute;left:50%;top:50%;width:0;height:0;opacity:.95}
+  #crosshair i{position:absolute;background:var(--hud);box-shadow:0 0 2px rgba(0,0,0,.9);transition:none}
+  #crosshair .t{width:2px;height:8px;left:-1px;top:calc(-8px - var(--spread))}
+  #crosshair .b{width:2px;height:8px;left:-1px;top:var(--spread)}
+  #crosshair .l{width:8px;height:2px;top:-1px;left:calc(-8px - var(--spread))}
+  #crosshair .r{width:8px;height:2px;top:-1px;left:var(--spread)}
+  #crosshair .dot{width:2px;height:2px;left:-1px;top:-1px;border-radius:50%;background:rgba(255,255,255,.95)}
+  #crosshair.hit i{background:#ff5b4a}
+
+  #fps{
+    position:absolute;left:14px;top:calc(12px + env(safe-area-inset-top));
+    font:600 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--hud-dim);letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.8)
+  }
+  #ammo{
+    position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+    font:600 30px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;
+    text-shadow:0 2px 6px rgba(0,0,0,.85);display:flex;align-items:baseline;gap:4px;
+  }
+  #ammo .sep{opacity:.45;font-size:20px}
+  #ammoRes{font-size:16px;opacity:.6}
+  #ammo.low #ammoMag{color:#ff6a55}
+  #reload{
+    position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);
+    font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#ffcf6b;
+    text-shadow:0 1px 4px rgba(0,0,0,.9);opacity:0;transition:opacity .15s
+  }
+  #reload.on{opacity:1}
+  #hint{
+    position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    font:500 12px/1.4 ui-sans-serif,system-ui;color:rgba(255,255,255,.72);
+    background:rgba(8,10,14,.42);border:1px solid rgba(255,255,255,.08);border-radius:999px;
+    padding:7px 14px;white-space:nowrap;backdrop-filter:blur(6px);transition:opacity .8s
+  }
+  #hint.hide{opacity:0}
+  #hitmark{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+  #hitmark i{position:absolute;width:9px;height:2px;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.9)}
+  #hitmark i:nth-child(1){transform:rotate(45deg) translate(6px,6px)}
+  #hitmark i:nth-child(2){transform:rotate(-45deg) translate(6px,-6px)}
+  #hitmark i:nth-child(3){transform:rotate(45deg) translate(-6px,-6px)}
+  #hitmark i:nth-child(4){transform:rotate(-45deg) translate(-6px,6px)}
+  #hitmark.on{opacity:1;transition:none}
+  #hitmark{transition:opacity .18s}
+
+  /* ---------- touch controls ---------- */
+  #touch{position:fixed;inset:0;z-index:11;pointer-events:none;display:none}
+  body.touch #touch{display:block}
+  #stick{
+    position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));
+    width:132px;height:132px;border-radius:50%;pointer-events:auto;
+    background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.09), rgba(255,255,255,.04) 62%, rgba(255,255,255,.02) 70%);
+    border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(3px);
+  }
+  #knob{
+    position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+    background:rgba(255,255,255,.24);border:1.5px solid rgba(255,255,255,.4);
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+  .tbtn{
+    position:absolute;pointer-events:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font:600 12px/1 ui-sans-serif,system-ui;letter-spacing:.06em;color:rgba(255,255,255,.9);
+    background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.26);backdrop-filter:blur(3px);
+    text-shadow:0 1px 2px rgba(0,0,0,.6);
+  }
+  .tbtn:active,.tbtn.on{background:rgba(255,255,255,.28)}
+  #btnFire{
+    right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));
+    width:92px;height:92px;background:rgba(226,90,64,.26);border-color:rgba(255,140,110,.5);
+  }
+  #btnReload{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));
+    width:60px;height:60px;
+  }
+  #btnJump{
+    right:calc(24px + env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom));
+    width:60px;height:60px;
+  }
+  #btnSprint{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
+    width:60px;height:60px;display:none;
+  }
+
+  /* ---------- start / pause overlay ---------- */
+  #overlay{
+    position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%, rgba(20,26,34,.72), rgba(6,8,11,.92));
+    backdrop-filter:blur(7px);transition:opacity .35s
+  }
+  #overlay.hide{opacity:0;pointer-events:none}
+  #panel{max-width:min(520px,88vw);text-align:center;padding:8px}
+  #panel h1{
+    margin:0 0 6px;font:700 clamp(22px,5vw,32px)/1.1 ui-sans-serif,system-ui;letter-spacing:-.01em;
+  }
+  #panel .sub{color:rgba(255,255,255,.6);font-size:13px;margin:0 0 18px}
+  #keys{display:grid;grid-template-columns:auto auto;gap:6px 16px;justify-content:center;
+    font:500 13px/1.5 ui-sans-serif,system-ui;color:rgba(255,255,255,.78);margin:0 0 20px}
+  #keys b{font-weight:600;color:#fff}
+  #start{
+    pointer-events:auto;cursor:pointer;border:0;border-radius:999px;padding:13px 30px;
+    font:600 15px/1 ui-sans-serif,system-ui;letter-spacing:.02em;color:#0a0d11;
+    background:linear-gradient(180deg,#eef4f8,#c7d3dc);box-shadow:0 6px 24px rgba(0,0,0,.45)
+  }
+  #start:active{transform:translateY(1px)}
+  #loadbar{width:200px;height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin:18px auto 0;overflow:hidden}
+  #loadfill{height:100%;width:0%;background:linear-gradient(90deg,#8fb6cf,#e8f2f8);transition:width .2s}
+  #err{color:#ff8a76;font:500 12px/1.5 ui-monospace,monospace;margin-top:12px;white-space:pre-wrap;text-align:left;max-height:120px;overflow:auto}
+  .touchOnly{display:none}
+  body.touch .touchOnly{display:grid}
+  body.touch #keys{display:none}
+  body.touch #panel .sub.desktop{display:none}
+  body.touch #hint{display:none}
+</style>
+  <script type="module" crossorigin src="./assets/index-C5h0-VyU.js"></script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
+    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+    <div id="fps">-- FPS</div>
+    <div id="ammo"><span id="ammoMag">12</span><span class="sep">/</span><span id="ammoRes">60</span></div>
+    <div id="reload">RELOADING</div>
+    <div id="hint">WASD move · Mouse look · Left click fire · R reload · Space jump</div>
+  </div>
+
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <div class="tbtn" id="btnFire">FIRE</div>
+    <div class="tbtn" id="btnReload">RELOAD</div>
+    <div class="tbtn" id="btnJump">JUMP</div>
+  </div>
+
+  <div id="overlay">
+    <div id="panel">
+      <h1>Ridge Outpost</h1>
+      <p class="sub desktop">First-person prototype · one pistol · one map</p>
+      <div id="keys">
+        <b>WASD</b><span>move</span>
+        <b>Mouse</b><span>look</span>
+        <b>Left click</b><span>fire</span>
+        <b>R</b><span>reload</span>
+        <b>Space</b><span>jump</span>
+        <b>Esc</b><span>release cursor</span>
+      </div>
+      <div class="touchOnly" style="gap:6px 16px;justify-content:center;font:500 13px/1.5 ui-sans-serif,system-ui;color:rgba(255,255,255,.78);margin-bottom:20px">
+        <b>Left stick</b><span>move</span>
+        <b>Drag screen</b><span>look</span>
+        <b>FIRE</b><span>shoot</span>
+      </div>
+      <button id="start">Click to play</button>
+      <div id="loadbar"><div id="loadfill"></div></div>
+      <div id="err"></div>
+    </div>
+  </div>
+
+</body>
+</html>
