@@ -422,10 +422,15 @@ if (fsBtn) {
           const el = document.documentElement;
           const req = el.requestFullscreen || el.webkitRequestFullscreen;
           const p = req && req.call(el);
-          if (p && typeof p.catch === 'function') p.catch(() => {});
+          if (p && typeof p.then === 'function') {
+            p.then(() => { syncFsIcon(); resizeViewport(); }, () => {});
+          }
         } else {
           const exit = document.exitFullscreen || document.webkitExitFullscreen;
-          if (exit) exit.call(document);
+          if (exit) {
+            const p = exit.call(document);
+            if (p && typeof p.then === 'function') p.then(() => { syncFsIcon(); resizeViewport(); }, () => {});
+          }
         }
       } catch (_) {}
     });
