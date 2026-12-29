@@ -184,8 +184,55 @@
   body.touch #keys{display:none}
   body.touch #panel .sub.desktop{display:none}
   body.touch #hint{display:none}
+
+  /* ---------- driving HUD ---------- */
+  #carHud{
+    position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    display:none;align-items:flex-end;gap:14px;padding:10px 16px 11px;border-radius:14px;
+    background:linear-gradient(180deg,rgba(8,12,15,.55),rgba(6,9,12,.72));
+    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(7px);
+    color:#eef3f6;font:600 12px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;
+    text-shadow:0 1px 3px rgba(0,0,0,.8);
+  }
+  #carHud.on{display:flex}
+  #carSpeedWrap{display:flex;align-items:baseline;gap:4px}
+  #carSpeed{font:700 34px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.02em}
+  #carSpeedWrap span{font-size:11px;opacity:.55;letter-spacing:.1em}
+  #carGearBox{display:flex;flex-direction:column;align-items:center;gap:4px}
+  #carGear{font:700 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8ee6a8}
+  #carGearBox b{font-size:9px;opacity:.45;letter-spacing:.12em;font-weight:600}
+  #carRpmWrap{width:150px;display:flex;flex-direction:column;gap:6px}
+  #carRpmBar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+  #carRpmFill{height:100%;width:12%;border-radius:3px;background:linear-gradient(90deg,#4fd07e,#d9e05a 62%,#ff6a4a);transition:width .08s linear}
+  #carTags{display:flex;gap:8px;align-items:center;font-size:10px;letter-spacing:.1em}
+  #carMode{padding:3px 7px;border-radius:6px;background:rgba(120,220,160,.16);border:1px solid rgba(120,220,160,.4);color:#a9f0c2}
+  #carEngine{opacity:.6}
+  #carBrake{opacity:.18;color:#ff8a76}
+  #carBrake.on{opacity:1;text-shadow:0 0 8px rgba(255,90,60,.8)}
+  #carView{position:absolute;left:50%;top:64px;transform:translateX(-50%);opacity:0;font:600 11px/1 ui-monospace,monospace;letter-spacing:.16em;color:rgba(255,255,255,.8);transition:opacity .3s}
+  #carView.flash{opacity:1}
+  #carPrompt{
+    position:absolute;left:50%;top:58%;transform:translate(-50%,0);opacity:0;pointer-events:none;
+    padding:9px 15px;border-radius:10px;background:rgba(8,12,15,.62);border:1px solid rgba(255,255,255,.18);
+    backdrop-filter:blur(6px);color:#eef3f6;font:600 12px/1 ui-sans-serif,system-ui;letter-spacing:.06em;
+    transition:opacity .16s;
+  }
+  #carPrompt.on{opacity:1}
+  #carPrompt kbd{display:inline-block;padding:1px 6px;margin-right:7px;border-radius:5px;background:rgba(255,255,255,.16);font:700 11px/1.5 ui-monospace,monospace}
+  body.driving #crosshair,body.driving #ammo,body.driving #weaponName,body.driving #reload{display:none}
+  body.driving #btnFire,body.driving #btnReload,body.driving #btnJump,body.driving #btnSwap,body.driving #btnAds{display:none!important}
+  #btnDrive,#btnGas,#btnRev,#btnHandbrake,#btnCam,#btnMode{display:none}
+  body.touch #btnDrive{display:flex}
+  body.touch.driving #btnGas,body.touch.driving #btnRev,body.touch.driving #btnHandbrake,body.touch.driving #btnCam,body.touch.driving #btnMode{display:flex}
+  #btnGas,#btnRev{width:74px;height:74px;font-size:20px}
+  #btnDrive{right:calc(16px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));width:64px;height:64px;font-size:12px}
+  #btnGas{right:calc(16px + env(safe-area-inset-right));bottom:calc(230px + env(safe-area-inset-bottom))}
+  #btnRev{right:calc(100px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom))}
+  #btnHandbrake{right:calc(100px + env(safe-area-inset-right));bottom:calc(236px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:10px}
+  #btnCam{left:calc(16px + env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));width:52px;height:52px;font-size:10px}
+  #btnMode{left:calc(16px + env(safe-area-inset-left));top:calc(156px + env(safe-area-inset-top));width:52px;height:52px;font-size:11px}
 </style>
-  <script type="module" crossorigin src="./assets/index-DAXcfI_c.js"></script>
+  <script type="module" crossorigin src="./assets/index-UXX08EcU.js"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -201,6 +248,16 @@
       <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
     </button>
     <div id="reload">RELOADING</div>
+    <div id="carHud">
+      <div id="carSpeedWrap"><b id="carSpeed">0</b><span>KM/H</span></div>
+      <div id="carGearBox"><b id="carGear">1</b><b>GEAR</b></div>
+      <div id="carRpmWrap">
+        <div id="carRpmBar"><div id="carRpmFill"></div></div>
+        <div id="carTags"><span id="carMode">4H</span><span id="carEngine">RUN</span><span id="carBrake">HB</span></div>
+      </div>
+    </div>
+    <div id="carPrompt"><kbd>E</kbd>Drive</div>
+    <div id="carView">CHASE</div>
     <div id="hint">WASD move · Mouse look · Left click fire · Right click aim · R reload · Space jump</div>
   </div>
 
@@ -213,6 +270,12 @@
     <div class="tbtn" id="btnAds">ADS</div>
   </div>
 
+    <div class="tbtn" id="btnDrive">E</div>
+    <div class="tbtn" id="btnGas">▲</div>
+    <div class="tbtn" id="btnRev">▼</div>
+    <div class="tbtn" id="btnHandbrake">BRAKE</div>
+    <div class="tbtn" id="btnCam">CAM</div>
+    <div class="tbtn" id="btnMode">4WD</div>
   <div id="overlay">
     <div id="panel">
       <h1>Ridge Outpost</h1>

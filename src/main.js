@@ -7,6 +7,7 @@ import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
 import { PostFX } from './post.js';
 import { ChunkTerrain } from './chunks.js';
+import { Vehicle } from './vehicle.js';
 
 const canvas = document.getElementById('game');
 const overlay = document.getElementById('overlay');
@@ -72,6 +73,7 @@ if (input.isTouch) document.body.classList.add('touch');
 let world;
 let chunks;
 let player;
+let vehicle;
 let weapons;
 let enemies;
 let running = false;
@@ -126,6 +128,7 @@ async function main() {
   chunks.update({ x: world.spawn.x, z: world.spawn.z });
 
   player = new Player(camera, world, input);
+  vehicle = new Vehicle(scene, world, input, camera);
   enemies = new Enemies(world, scene, { maxAlive: isMobile ? 5 : 8 });
   weapons = new WeaponSystem(world, input, {
     onAmmo: updateAmmo,
@@ -181,6 +184,7 @@ async function main() {
         colliders: world.colliders.length,
         targets: world.targets.length,
         chunks: chunks ? chunks.stats : null,
+        vehicle: vehicle ? vehicle.state() : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         enemies: enemies ? enemies.state() : null,
@@ -215,8 +219,15 @@ async function main() {
     simulate(seconds, step = 1 / 60) {
       const n = Math.max(1, Math.round(seconds / step));
       for (let i = 0; i < n; i++) {
-        if (player) player.update(step);
-        if (weapons) weapons.update(step, player);
+        if (vehicle) vehicle.tick(step, player);
+        if (vehicle && vehicle.driving) {
+          player.pos.copy(vehicle.pos);
+          weapons.scene.visible = false;
+        } else {
+          if (weapons) weapons.scene.visible = true;
+          if (player) player.update(step);
+          if (weapons) weapons.update(step, player);
+        }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
       }
@@ -234,8 +245,15 @@ async function main() {
     advance(seconds, step = 1 / 60) {
       const n = Math.max(1, Math.round(seconds / step));
       for (let i = 0; i < n; i++) {
-        if (player) player.update(step);
-        if (weapons) weapons.update(step, player);
+        if (vehicle) vehicle.tick(step, player);
+        if (vehicle && vehicle.driving) {
+          player.pos.copy(vehicle.pos);
+          weapons.scene.visible = false;
+        } else {
+          if (weapons) weapons.scene.visible = true;
+          if (player) player.update(step);
+          if (weapons) weapons.update(step, player);
+        }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
       }
@@ -263,6 +281,25 @@ async function main() {
     },
     get chunks() {
       return chunks;
+    },
+    get vehicle() {
+      return vehicle;
+    },
+    enterCar() {
+      if (vehicle) vehicle.enter(player);
+      return vehicle ? vehicle.state() : null;
+    },
+    exitCar() {
+      if (vehicle) vehicle.exit(player);
+      return vehicle ? vehicle.state() : null;
+    },
+    carTeleport(x, z, yaw) {
+      if (vehicle) vehicle.teleport(x, z, yaw);
+      return vehicle ? vehicle.state() : null;
+    },
+    setCarMode(m) {
+      if (vehicle) { vehicle.mode = m; vehicle.gear = 1; }
+      return vehicle ? vehicle.state() : null;
     },
     THREE,
     get scene() {
@@ -377,8 +414,16 @@ function loop(now) {
   fpsFrames++;
 
   if (running && player) {
-    player.update(dt);
-    weapons.update(dt, player);
+    vehicle.tick(dt, player);
+    if (vehicle.driving) {
+      // the truck is the player: enemies chase it, the gun is holstered
+      player.pos.copy(vehicle.pos);
+      weapons.scene.visible = false;
+    } else {
+      weapons.scene.visible = true;
+      player.update(dt);
+      weapons.update(dt, player);
+    }
     enemies.update(dt, player);
     world.update(dt, player.pos);
     if (chunks) chunks.update(player.pos);

@@ -1,0 +1,61 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1000, height: 600 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+await p.goto('http://localhost:4181/?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
+await p.click('#start');
+await sleep(700);
+const out = {};
+out.spawn = await p.evaluate(() => {
+  const w = window.__fps.world, v = window.__fps.vehicle;
+  const near = (x, z, r) => w.colliders.filter((b) => {
+    const cx = Math.max(b.min.x, Math.min(x, b.max.x));
+    const cz = Math.max(b.min.z, Math.min(z, b.max.z));
+    return Math.hypot(x - cx, z - cz) < r;
+  }).length;
+  const y0 = v.pos.y;
+  v.enter(window.__fps.player);
+  window.__fps.key('KeyW', true);
+  window.__fps.simulate(3);
+  const s3 = window.__fps.state().vehicle;
+  window.__fps.simulate(3);
+  const s6 = window.__fps.state().vehicle;
+  window.__fps.key('KeyW', false);
+  return { clearance3m: near(v.pos.x, v.pos.z, 3), clearance5m: near(v.pos.x, v.pos.z, 5), y0: +y0.toFixed(2), kmh3: s3.kmh, gear3: s3.gear, kmh6: s6.kmh, gear6: s6.gear, moved: +(s6.pos[2] - 96).toFixed(1) };
+});
+out.parked = await p.evaluate(() => {
+  window.__fps.exitCar();
+  const v = window.__fps.vehicle;
+  const px = v.pos.x + 4.4, pz = v.pos.z + 6.6;
+  window.__fps.player.teleport(px, pz);
+  const yaw = Math.atan2(-(v.pos.x - px), -(v.pos.z - pz));
+  window.__fps.look(yaw, -0.10);
+  window.__fps.simulate(0.4);
+  return { dist: +Math.hypot(px - v.pos.x, pz - v.pos.z).toFixed(1), onGround: window.__fps.state().onGround };
+});
+await sleep(400);
+await p.screenshot({ path: '/downloads/suv-parked.png' });
+await p.evaluate(() => {
+  window.__fps.enterCar();
+  window.__fps.setCarMode('4H');
+  window.__fps.carTeleport(16, 80, 0);
+  window.__fps.key('KeyW', true);
+  window.__fps.simulate(2.2);
+  window.__fps.key('KeyW', false);
+  window.__fps.simulate(0.3);
+  window.__fps.renderOnce();
+});
+await sleep(400);
+await p.screenshot({ path: '/downloads/suv-chase.png' });
+out.chase = await p.evaluate(() => {
+  const s = window.__fps.state();
+  return { kmh: s.vehicle.kmh, gear: s.vehicle.gear, hud: document.getElementById('carSpeed').textContent, camMode: s.vehicle.cameraMode, gunHidden: window.__fps.weapons.scene.visible === false };
+});
+out.errors = errs.slice(0, 4);
+console.log(JSON.stringify(out, null, 1));
+await b.close();
