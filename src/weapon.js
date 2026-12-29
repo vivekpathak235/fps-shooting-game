@@ -133,22 +133,25 @@ function makeMats(surfaces = {}, plasticMaps = {}) {
 function buildOptic(M, y, z, size = 1) {
   const g = new THREE.Group();
   g.userData.optic = true;
-  const R = 0.0115 * size; // ~2.5 cm window, a normal red-dot tube
-  const dark = new THREE.MeshBasicMaterial({ color: 0x14181c });
-  const rim = new THREE.MeshBasicMaterial({ color: 0x08090b });
+  const R = 0.0035 * size; // small window: about 9% of frame height at the ADS eye distance
+  const dark = new THREE.MeshBasicMaterial({ color: 0x2b3138 });
+  const rim = new THREE.MeshBasicMaterial({ color: 0x1b1f24 });
   const base = new THREE.Mesh(new THREE.BoxGeometry(0.028 * size, 0.01, 0.052), M.steelDark);
   base.position.set(0, 0.062, z);
   base.castShadow = true;
   g.add(base);
   const postH = Math.max(0.014, y - 0.067);
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.009 * size, postH, 0.012), M.steelDark);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.004 * size, postH, 0.007), M.steelDark);
   post.position.set(0, 0.067 + postH / 2, z);
   g.add(post);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0026 * size, 6, 18), dark);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.0062 * size, 0.007, 0.016), dark);
+  body.position.set(0, y - R - 0.0045, z + 0.004);
+  g.add(body);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0011 * size, 6, 18), dark);
   ring.position.set(0, y, z);
   ring.userData.reticle = true;
   g.add(ring);
-  const outer = new THREE.Mesh(new THREE.TorusGeometry(R + 0.0026 * size, 0.0013 * size, 4, 18), rim);
+  const outer = new THREE.Mesh(new THREE.TorusGeometry(R + 0.0011 * size, 0.0007 * size, 4, 18), rim);
   outer.position.set(0, y, z + 0.0004);
   g.add(outer);
   g.traverse((o) => { if (o.isMesh) o.userData.optic = true; });
@@ -156,7 +159,7 @@ function buildOptic(M, y, z, size = 1) {
   return { group: g, ring, y, z, radius: R };
 }
 
-const OPTIC_Y = 0.15; // height of the red-dot centre above the bore
+const OPTIC_Y = 0.105; // height of the red-dot centre above the bore: a normal mount, not a riser
 
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CYL = (r1, r2, h, seg = 12) => new THREE.CylinderGeometry(r1, r2, h, seg);
@@ -257,7 +260,7 @@ function buildAK47(M) {
 
   // handguard + gas tube (wood)
   add(group, B(0.056, 0.055, 0.16), M.wood, 0, 0.03, -0.22);
-  add(group, B(0.03, 0.024, 0.17), M.steelDark, 0, 0.062, -0.21); // gas tube
+  add(group, B(0.03, 0.02, 0.17), M.steelDark, 0, 0.046, -0.21); // gas tube, level with the handguard
   add(group, B(0.04, 0.05, 0.05), M.steelDark, 0, 0.03, -0.31); // gas block
   add(group, CYL(0.011, 0.011, 0.3, 12), M.steel, 0, 0.038, -0.31, Math.PI / 2);
   add(group, CYL(0.016, 0.014, 0.05, 12), M.steelDark, 0, 0.038, -0.46, Math.PI / 2); // muzzle brake
@@ -331,6 +334,7 @@ function buildAK47(M) {
     adsRot: new THREE.Euler(0.0, 0.0, 0.0),
     sights: { rearY: OPTIC_Y, rearZ: 0.03, frontY: OPTIC_Y, frontZ: -0.22 },
     adsEye: 0.6,
+    adsDistance: 0.5,
     adsScale: 0.85,
     scale: 1,
   };
@@ -426,6 +430,7 @@ function buildM416(M) {
     adsRot: new THREE.Euler(0.0, 0.0, 0.0),
     sights: { rearY: OPTIC_Y, rearZ: 0.03, frontY: OPTIC_Y, frontZ: -0.22 },
     adsEye: 0.62,
+    adsDistance: 0.5,
     adsScale: 0.85,
     scale: 1,
   };
@@ -687,10 +692,13 @@ class Gun {
     const ze = this.adsEye();
     if (!sg || !ze) return { x: 0, y: m.adsPos.y, z: m.adsPos.z };
     const slope = (sg.rearY - sg.frontY) / (sg.rearZ - sg.frontZ || 1);
-    const ye = sg.rearY + slope * (ze - sg.rearZ);
     // use the scale the model is actually drawn at, portrait framing included
     const sEff = (m.scale || 1) * this.scaleMul * s;
-    return { x: 0, y: -ye * sEff, z: -ze * sEff };
+    // eye distance is fixed in metres so the ring keeps its size on any aspect
+    const dist = m.adsDistance || ze * sEff;
+    const zeModel = dist / Math.max(1e-3, sEff);
+    const ye = sg.rearY + slope * (zeModel - sg.rearZ);
+    return { x: 0, y: -ye * sEff, z: -dist };
   }
 
   adsScale() {
@@ -774,7 +782,7 @@ export class WeaponSystem {
 
     this.scene = new THREE.Scene();
     this.baseFov = 50;
-    this.adsFov = 19; // the weapon view narrows with the sights so the sight picture stays readable
+    this.adsFov = 10; // the weapon view narrows with the sights so the sight picture stays readable
     this.camera = new THREE.PerspectiveCamera(this.baseFov, 1, 0.01, 12);
     this.scene.add(this.camera);
 

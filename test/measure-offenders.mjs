@@ -8,7 +8,7 @@ const b = await puppeteer.launch({
 });
 const p = await b.newPage();
 await p.setViewport({ width: 1100, height: 620 });
-await p.goto(URL, { waitUntil: 'networkidle2', timeout: 90000 });
+await p.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
 await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
 await p.click('#start');
 await sleep(500);

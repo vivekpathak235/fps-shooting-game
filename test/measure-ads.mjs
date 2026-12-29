@@ -8,16 +8,16 @@ const b = await puppeteer.launch({
 });
 const p = await b.newPage();
 await p.setViewport({ width: 1100, height: 620 });
-await p.goto(URL, { waitUntil: 'networkidle2', timeout: 90000 });
+await p.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
 await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
 await p.click('#start');
 await sleep(500);
 
 const combos = [
-  { ze: 0.6, s: 0.85, fov: 20 },
-  { ze: 0.6, s: 0.85, fov: 22 },
-  { ze: 0.45, s: 0.85, fov: 20 },
-  { ze: 0.6, s: 0.9, fov: 20 },
+  { ze: 0.6, s: 0.85, fov: 10.5 },
+  { ze: 0.6, s: 0.85, fov: 9.5 },
+  { ze: 0.6, s: 0.85, fov: 11 },
+  { ze: 0.6, s: 0.85, fov: 10 },
 ];
 
 const measure = (id, c) =>
@@ -65,13 +65,14 @@ const measure = (id, c) =>
         if (s.y > botBody) botBody = s.y;
       }
     });
-    return { ret, topBody, botBody, fov: cam.fov, dist: -retWorld.z };
+    return { ret, topBody, botBody, fov: cam.fov, dist: -retWorld.z, radius: g.model.reticle.geometry.parameters.radius };
   }, { id, c });
 
 for (const id of ['ak47', 'm416']) {
   for (const c of combos) {
     const m = await measure(id, c);
-    console.log(`${id} ze=${c.ze} s=${c.s} fov=${c.fov} | reticle(${m.ret.x.toFixed(1)}%,${m.ret.y.toFixed(1)}%) at ${m.dist.toFixed(2)}m | body ${m.topBody.toFixed(0)}%..${m.botBody.toFixed(0)}% | body covers bottom ${(100 - m.topBody).toFixed(0)}% of frame`);
+    const ringPct = (2 * m.radius / m.dist) / (2 * Math.tan((m.fov * Math.PI) / 360)) * 100;
+    console.log(`${id} fov=${c.fov} | reticle(${m.ret.x.toFixed(1)}%,${m.ret.y.toFixed(1)}%) | body covers bottom ${(100 - m.topBody).toFixed(0)}% | ring ${ringPct.toFixed(1)}% of frame height`);
   }
 }
 
@@ -81,6 +82,7 @@ await p.evaluate(() => window.dispatchEvent(new Event('resize')));
 await sleep(400);
 for (const c of combos) {
   const m = await measure('ak47', c);
-  console.log(`PORTRAIT ak47 ze=${c.ze} s=${c.s} fov=${c.fov} | reticle(${m.ret.x.toFixed(1)}%,${m.ret.y.toFixed(1)}%) | body ${m.topBody.toFixed(0)}%..${m.botBody.toFixed(0)}% | covers bottom ${(100 - m.topBody).toFixed(0)}%`);
+  const ringPct = (2 * m.radius / m.dist) / (2 * Math.tan((m.fov * Math.PI) / 360)) * 100;
+  console.log(`PORTRAIT ak47 fov=${c.fov} | reticle(${m.ret.x.toFixed(1)}%,${m.ret.y.toFixed(1)}%) | covers bottom ${(100 - m.topBody).toFixed(0)}% | ring ${ringPct.toFixed(1)}%`);
 }
 await b.close();
