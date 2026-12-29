@@ -12,8 +12,8 @@ import { audio } from './audio.js';
 // grass instead of sticking like a train.
 
 const MASS = 2350;
-const WHEEL_R = 0.44;
-const TRACK = 0.92; // half track
+const WHEEL_R = 0.46;
+const TRACK = 0.9; // half track
 const AXLE = 1.37; // half wheelbase
 const RIDE = 0.02; // chassis reference height above the ground
 const GRAVITY = 9.81;
@@ -102,29 +102,29 @@ export class Vehicle {
     const root = new THREE.Group();
     root.name = 'suv';
 
-    const paint = mat(0x27503c, { metalness: 0.3, roughness: 0.42 });
-    const trim = mat(0x111316, { metalness: 0.3, roughness: 0.72 });
+    const paint = mat(0x1d4a3c, { metalness: 0.22, roughness: 0.45 });
+    const trim = mat(0x1a1f24, { metalness: 0.05, roughness: 0.85 });
     const rubber = mat(0x0d0e10, { metalness: 0.0, roughness: 0.95 });
     const glass = new THREE.MeshStandardMaterial({
-      color: 0x14232a,
-      metalness: 0.72,
-      roughness: 0.09,
+      color: 0x1f333c,
+      metalness: 0.25,
+      roughness: 0.07,
       transparent: true,
-      opacity: 0.82,
-      envMapIntensity: 1.4,
+      opacity: 0.66,
+      envMapIntensity: 0.45,
     });
     const chrome = mat(0xb9bec4, { metalness: 1.0, roughness: 0.26 });
     const head = new THREE.MeshStandardMaterial({
       color: 0xfdf6e3,
       emissive: 0xfff3d0,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 0.85,
       roughness: 0.25,
       metalness: 0.1,
     });
     const tail = new THREE.MeshStandardMaterial({
-      color: 0x8d1410,
+      color: 0x6b0f0b,
       emissive: 0xff2a18,
-      emissiveIntensity: 1.1,
+      emissiveIntensity: 0.3,
       roughness: 0.4,
     });
     this.materials = { paint, trim, rubber, glass, chrome, head, tail };
@@ -146,8 +146,8 @@ export class Vehicle {
     // main tub, bonnet and greenhouse (nose points at -z)
     add('paint', box(1.9, 0.7, 4.5), 0, 1.06, 0);
     add('paint', box(1.82, 0.32, 1.34), 0, 1.42, -1.58, 0.06);
-    add('paint', box(1.8, 0.86, 2.4), 0, 1.62, 0.34);
-    add('paint', box(1.86, 0.12, 2.5), 0, 2.08, 0.34);
+    add('paint', box(1.74, 0.74, 2.4), 0, 1.56, 0.34);
+    add('paint', box(1.8, 0.15, 2.5), 0, 1.99, 0.34);
     add('paint', box(1.9, 0.36, 0.3), 0, 1.24, -2.3);
     // bonnet bulge and fender tops
     add('paint', box(1.1, 0.1, 1.1), 0, 1.62, -1.6);
@@ -188,36 +188,61 @@ export class Vehicle {
     for (const sx of [-1, 1]) {
       add('head', box(0.38, 0.24, 0.07), sx * 0.66, 1.32, -2.31);
       add('head', box(0.14, 0.1, 0.06), sx * 0.84, 1.02, -2.31);
-      add('tail', box(0.18, 0.4, 0.06), sx * 0.8, 1.28, 2.28);
-      add('tail', box(0.12, 0.12, 0.05), sx * 0.6, 1.02, 2.3);
+      add('tail', box(0.16, 0.34, 0.04), sx * 0.72, 1.3, 2.29);
+      add('tail', box(0.1, 0.1, 0.04), sx * 0.58, 1.04, 2.29);
       // mirrors
-      add('trim', box(0.12, 0.06, 0.12), sx * 0.98, 1.68, -0.86);
-      add('trim', box(0.14, 0.2, 0.26), sx * 1.08, 1.7, -0.86);
+      add('trim', box(0.12, 0.06, 0.12), sx * 0.98, 1.6, -0.86);
+      add('trim', box(0.1, 0.18, 0.3), sx * 1.08, 1.62, -0.86);
       // door handles
-      add('chrome', box(0.05, 0.07, 0.24), sx * 0.93, 1.5, -0.42);
-      add('chrome', box(0.05, 0.07, 0.24), sx * 0.93, 1.5, 0.92);
+      add('chrome', box(0.05, 0.07, 0.24), sx * 0.93, 1.47, -0.42);
+      add('chrome', box(0.05, 0.07, 0.24), sx * 0.93, 1.47, 0.92);
       // snorkel / air intake on the right
     }
-    add('trim', box(0.12, 0.9, 0.14), 0.9, 1.66, -1.16);
+    add('trim', box(0.1, 0.8, 0.12), 0.88, 1.62, -1.16);
 
+    // B pillars between the door windows
+    for (const sx of [-1, 1]) add('paint', box(0.09, 0.58, 0.12), sx * 0.89, 1.60, 0.26);
     // glass: windscreen, rear screen, four side windows
-    add('glass', box(1.66, 0.78, 0.05), 0, 1.68, -0.92, -0.19);
-    add('glass', box(1.62, 0.64, 0.05), 0, 1.68, 1.56);
+    add('glass', box(1.66, 0.64, 0.05), 0, 1.60, -0.92, -0.19);
+    add('glass', box(1.62, 0.5, 0.05), 0, 1.60, 1.56);
     for (const sx of [-1, 1]) {
-      add('glass', box(0.05, 0.6, 0.94), sx * 0.9, 1.68, -0.34);
-      add('glass', box(0.05, 0.6, 0.98), sx * 0.9, 1.68, 0.86);
+      add('glass', box(0.05, 0.5, 0.94), sx * 0.9, 1.60, -0.34);
+      add('glass', box(0.05, 0.5, 0.98), sx * 0.9, 1.60, 0.86);
+      // window frame rails: a dark line above and below the glass so it reads
+      // as a window in a body rather than a tinted hole
+      add('trim', box(0.06, 0.05, 2.18), sx * 0.9, 1.87, 0.28);
+      add('trim', box(0.06, 0.05, 2.18), sx * 0.9, 1.33, 0.28);
     }
 
     // roof rack: rails, crossbars, spare can
-    for (const sx of [-1, 1]) add('trim', box(0.07, 0.08, 2.3), sx * 0.78, 2.18, 0.34);
-    for (let i = 0; i < 3; i++) add('trim', box(1.56, 0.05, 0.07), 0, 2.19, -0.5 + i * 0.86);
-    add('trim', box(0.34, 0.12, 0.5), 0.5, 2.28, 0.2);
+    for (const sx of [-1, 1]) add('trim', box(0.06, 0.07, 2.3), sx * 0.76, 2.09, 0.34);
+    for (let i = 0; i < 3; i++) add('trim', box(1.52, 0.04, 0.06), 0, 2.10, -0.5 + i * 0.86);
+    add('trim', box(0.32, 0.12, 0.46), 0.5, 2.17, 0.2);
 
+    // door shut lines, beltline trim and mud flaps: the details that stop the
+    // flanks reading as one flat slab
+    for (const sx of [-1, 1]) {
+      for (const dz of [-0.98, 0.06, 1.1]) {
+        add('trim', box(0.02, 0.5, 0.035), sx * 0.955, 1.17, dz);
+      }
+      add('trim', box(0.03, 0.05, 4.1), sx * 0.955, 1.46, 0.05);
+      add('trim', box(0.06, 0.34, 0.24), sx * 0.9, 0.5, -AXLE - 0.5);
+      add('trim', box(0.06, 0.34, 0.24), sx * 0.9, 0.5, AXLE + 0.5);
+      // rain gutter along the roof edge
+      add('trim', box(0.05, 0.05, 2.36), sx * 0.9, 1.93, 0.34);
+      // headlight bezel
+      add('trim', box(0.46, 0.32, 0.05), sx * 0.66, 1.32, -2.29);
+    }
+    // tailgate ribs and a rear wiper
+    for (let i = 0; i < 3; i++) add('trim', box(1.7, 0.05, 0.05), 0, 1.02 + i * 0.16, 2.31);
+    add('trim', box(0.5, 0.04, 0.05), 0.32, 1.6, 2.31);
+    // radio antenna on the front wing
+    add('trim', box(0.025, 0.5, 0.025), -0.86, 1.85, -1.9);
     // wheel arch flares: a fat half ring over each wheel, the detail that
     // stops the body reading as a plain box
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        add('trim', new THREE.TorusGeometry(0.5, 0.11, 8, 12, Math.PI), sx * 0.94, 0.44, sz * AXLE, 0, Math.PI / 2, 0);
+        add('trim', new THREE.TorusGeometry(0.5, 0.09, 8, 16, Math.PI), sx * 0.96, 0.46, sz * AXLE, 0, Math.PI / 2, 0);
       }
     }
     // interior: a dashboard and two seats, visible through the glass
@@ -237,10 +262,10 @@ export class Vehicle {
     add('chrome', box(0.1, 0.05, 0.06), 0, 0.72, -2.5);
 
     // spare wheel on the tailgate
-    const spare = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18);
-    add('rubber', spare, 0, 1.44, 2.44, Math.PI / 2);
-    add('chrome', new THREE.CylinderGeometry(0.26, 0.26, 0.06, 14), 0, 1.44, 2.6, Math.PI / 2);
-    add('trim', new THREE.CylinderGeometry(0.1, 0.1, 0.1, 10), 0, 1.44, 2.63, Math.PI / 2);
+    const spare = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 18);
+    add('rubber', spare, 0, 1.46, 2.38, Math.PI / 2);
+    add('trim', new THREE.CylinderGeometry(0.2, 0.2, 0.05, 14), 0, 1.46, 2.52, Math.PI / 2);
+    add('chrome', new THREE.CylinderGeometry(0.07, 0.07, 0.07, 10), 0, 1.46, 2.55, Math.PI / 2);
     for (const sx of [-1, 1]) add('trim', box(0.08, 0.16, 0.07), sx * 0.72, 1.3, 2.35);
 
     const body = new THREE.Group();
@@ -250,7 +275,7 @@ export class Vehicle {
       for (const g of list) if (g !== geo) g.dispose();
       const mesh = new THREE.Mesh(geo, matFor[key]);
       mesh.castShadow = key !== 'glass';
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false; // self-shadow acne speckled the whole body
       body.add(mesh);
     }
     root.add(body);
@@ -272,6 +297,12 @@ export class Vehicle {
         );
         lug.applyMatrix4(m);
         parts.push(lug);
+      }
+      for (const side of [-1, 1]) {
+        const ring = new THREE.TorusGeometry(WHEEL_R * 0.94, 0.075, 6, 20);
+        ring.rotateY(Math.PI / 2);
+        ring.translate(side * 0.2, 0, 0);
+        parts.push(ring);
       }
       return mergeGeometries(parts, false);
     })();
@@ -303,7 +334,7 @@ export class Vehicle {
         const spin = new THREE.Group();
         const tyre = new THREE.Mesh(tyreGeo, rubber);
         tyre.castShadow = true;
-        tyre.receiveShadow = true;
+        tyre.receiveShadow = false;
         const rim = new THREE.Mesh(rimGeo, rimMat);
         rim.castShadow = true;
         spin.add(tyre, rim);
