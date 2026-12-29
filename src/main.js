@@ -20,6 +20,7 @@ const fpsEl = document.getElementById('fps');
 const reloadEl = document.getElementById('reload');
 const hintEl = document.getElementById('hint');
 const crosshair = document.getElementById('crosshair');
+const reddot = document.getElementById('reddot');
 const hitmark = document.getElementById('hitmark');
 
 const errors = [];
@@ -262,6 +263,10 @@ async function main() {
       input.aiming = !!on;
       return input.aiming;
     },
+    opticInfo() {
+      const g = weapons.active.model.optic;
+      return { hasOptic: !!g, adsT: player.adsT };
+    },
     weaponInfo() {
       return {
         active: weapons.activeId,
@@ -288,7 +293,9 @@ function updateHud(dt) {
       (1 - ads * 0.55);
     spreadPx += (target - spreadPx) * Math.min(1, dt * 14);
     crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
-    crosshair.classList.toggle('ads', ads > 0.45);
+    const hasOptic = !!(weapons.active.model && weapons.active.model.optic);
+    crosshair.classList.toggle('ads', ads > 0.45 && !hasOptic);
+    if (reddot) reddot.classList.toggle('on', hasOptic && ads > 0.5);
   }
   if (hitmarkT > 0) {
     hitmarkT -= dt;
@@ -330,12 +337,31 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+let autoFullscreenTried = false;
+// Browsers only grant fullscreen from a user gesture, so the first tap on
+// play goes fullscreen by itself. If he leaves fullscreen later we never
+// force it back on; the button still toggles it manually.
+function tryAutoFullscreen() {
+  if (autoFullscreenTried) return;
+  if (new URLSearchParams(location.search).has('nofs')) return;
+  autoFullscreenTried = true;
+  try {
+    if (fsElement() || !fsEnabled()) return;
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const p = req && req.call(el);
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch (_) {}
+}
+
 function start() {
   audio.init();
   overlay.classList.add('hide');
   running = true;
   if (enemies && !enemies.started) enemies.start(player);
+  // pointer lock first: it needs the same user gesture that fullscreen wants
   if (!input.isTouch) input.lock();
+  tryAutoFullscreen();
   setTimeout(() => hintEl.classList.add('hide'), 7000);
 }
 

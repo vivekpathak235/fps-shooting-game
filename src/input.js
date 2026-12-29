@@ -276,7 +276,10 @@ export class Input {
 
   lock() {
     if (this.isTouch) return;
-    this.canvas.requestPointerLock?.();
+    try {
+      const p = this.canvas.requestPointerLock?.();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (_) {}
   }
 
   consumeLook() {

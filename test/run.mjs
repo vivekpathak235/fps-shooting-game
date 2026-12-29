@@ -39,7 +39,7 @@ page.on('console', (m) => {
 page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message));
 page.on('requestfailed', (r) => consoleErrors.push('requestfailed: ' + r.url() + ' ' + (r.failure()?.errorText || '')));
 
-await page.goto(URL, { waitUntil: 'networkidle2', timeout: 90000 });
+await page.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
 await page.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
 await page.click('#start');
 await sleep(1200);

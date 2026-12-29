@@ -20,7 +20,15 @@ page.on('pageerror', (e) => errs.push(e.message));
 await page.goto(URL + '?touch=1', { waitUntil: 'networkidle2', timeout: 60000 });
 await page.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 });
 await page.click('#start');
+await sleep(900);
+const autoFs = await page.evaluate(() => !!document.fullscreenElement);
+check('fullscreen turns on by itself on the first tap', autoFs === true, `fullscreenElement after the start tap: ${autoFs}`);
+await page.evaluate(() => { const e = document.exitFullscreen || document.webkitExitFullscreen; if (e) e.call(document); });
 await sleep(700);
+const afterExit = await page.evaluate(() => !!document.fullscreenElement);
+await sleep(900);
+const stayedOut = await page.evaluate(() => !!document.fullscreenElement);
+check('leaving fullscreen is not overridden', afterExit === false && stayedOut === false, `after exit ${afterExit}, still out after a pause ${stayedOut}`);
 
 const layout = await page.evaluate((ids) => {
   const out = {};

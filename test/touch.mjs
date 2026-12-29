@@ -17,7 +17,7 @@ await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile
 const errs = [];
 page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 page.on('pageerror', (e) => errs.push(e.message));
-await page.goto(URL + '?touch=1', { waitUntil: 'networkidle2', timeout: 60000 });
+await page.goto(URL + '?touch=1&nofs=1', { waitUntil: 'networkidle2', timeout: 60000 });
 await page.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 });
 await page.click('#start');
 await sleep(800);

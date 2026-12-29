@@ -126,6 +126,38 @@ function makeMats(surfaces = {}, plasticMaps = {}) {
   };
 }
 
+
+// A small red-dot optic: a thin dark ring on a slim riser. No lights, no render
+// targets - the glowing dot itself is drawn in screen space by the HUD, so it
+// stays a constant few pixels wide and never shrinks with distance.
+function buildOptic(M, y, z, size = 1) {
+  const g = new THREE.Group();
+  g.userData.optic = true;
+  const R = 0.0115 * size; // ~2.5 cm window, a normal red-dot tube
+  const dark = new THREE.MeshBasicMaterial({ color: 0x14181c });
+  const rim = new THREE.MeshBasicMaterial({ color: 0x08090b });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.028 * size, 0.01, 0.052), M.steelDark);
+  base.position.set(0, 0.062, z);
+  base.castShadow = true;
+  g.add(base);
+  const postH = Math.max(0.014, y - 0.067);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.009 * size, postH, 0.012), M.steelDark);
+  post.position.set(0, 0.067 + postH / 2, z);
+  g.add(post);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0026 * size, 6, 18), dark);
+  ring.position.set(0, y, z);
+  ring.userData.reticle = true;
+  g.add(ring);
+  const outer = new THREE.Mesh(new THREE.TorusGeometry(R + 0.0026 * size, 0.0013 * size, 4, 18), rim);
+  outer.position.set(0, y, z + 0.0004);
+  g.add(outer);
+  g.traverse((o) => { if (o.isMesh) o.userData.optic = true; });
+  ring.userData.reticle = true;
+  return { group: g, ring, y, z, radius: R };
+}
+
+const OPTIC_Y = 0.15; // height of the red-dot centre above the bore
+
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CYL = (r1, r2, h, seg = 12) => new THREE.CylinderGeometry(r1, r2, h, seg);
 
@@ -202,6 +234,9 @@ function buildPistol(M) {
     baseRot: new THREE.Euler(0.015, -0.055, 0.012),
     adsPos: new THREE.Vector3(0.0, -0.056, -0.4),
     adsRot: new THREE.Euler(0.0, 0.0, 0.0),
+    sights: { rearY: 0.0445, rearZ: 0.036, frontY: 0.04, frontZ: -0.132 },
+    adsEye: 0.42,
+    adsScale: 0.85,
     scale: 0.92,
   };
 }
@@ -227,12 +262,12 @@ function buildAK47(M) {
   add(group, CYL(0.011, 0.011, 0.3, 12), M.steel, 0, 0.038, -0.31, Math.PI / 2);
   add(group, CYL(0.016, 0.014, 0.05, 12), M.steelDark, 0, 0.038, -0.46, Math.PI / 2); // muzzle brake
   // front sight
-  add(group, B(0.026, 0.03, 0.026), M.steelDark, 0, 0.062, -0.4);
-  add(group, B(0.005, 0.02, 0.005), M.accent, 0, 0.078, -0.4);
+  add(group, B(0.026, 0.014, 0.026), M.steelDark, 0, 0.048, -0.4);
+  add(group, B(0.005, 0.008, 0.005), M.accent, 0, 0.056, -0.4);
 
-  // rear sight block
-  add(group, B(0.03, 0.016, 0.05), M.steelDark, 0, 0.066, -0.12);
-  add(group, B(0.02, 0.012, 0.008), M.accent, 0, 0.076, -0.1);
+  // rear sight block, at the back of the receiver where a shooter's eye sits
+  add(group, B(0.03, 0.012, 0.05), M.steelDark, 0, 0.048, 0.06);
+  add(group, B(0.02, 0.008, 0.008), M.accent, 0, 0.054, 0.07);
 
   // curved magazine (three angled blocks)
   const mag = new THREE.Group();
@@ -251,27 +286,39 @@ function buildAK47(M) {
   add(group, B(0.02, 0.004, 0.05), M.steelDark, 0, -0.04, 0.02);
   const trigger = add(group, B(0.008, 0.022, 0.008), M.accent, 0, -0.03, 0.02, 0.2);
 
-  // stock (wood)
-  add(group, B(0.046, 0.07, 0.24), M.wood, 0, 0.0, 0.21);
-  add(group, B(0.05, 0.09, 0.03), M.woodDark, 0, -0.005, 0.33);
+  // stock (wood) - its own group so it can slide out of the sight picture when aiming
+  const stock = new THREE.Group();
+  stock.userData.stock = true;
+  group.add(stock);
+  add(stock, B(0.046, 0.07, 0.24), M.wood, 0, 0.0, 0.21);
+  add(stock, B(0.05, 0.09, 0.03), M.woodDark, 0, -0.005, 0.33);
 
-  // hands
+  // hands (own group so they can leave the ADS frame)
+  const hands = new THREE.Group();
+  hands.userData.hands = true;
+  group.add(hands);
   const handR = new THREE.Group();
   handR.position.set(0.005, -0.055, 0.1);
   handR.rotation.set(0.3, 0.05, 0);
-  group.add(handR);
+  hands.add(handR);
   add(handR, B(0.05, 0.07, 0.06), M.glove, 0.004, -0.008, 0);
   add(handR, new THREE.CylinderGeometry(0.03, 0.042, 0.24, 10), M.sleeve, 0.035, -0.09, 0.12, 1.2, 0.2, 0.12);
 
   const handL = new THREE.Group();
   handL.position.set(-0.012, -0.03, -0.2);
   handL.rotation.set(0.25, 0.2, 0.35);
-  group.add(handL);
+  hands.add(handL);
   add(handL, B(0.055, 0.06, 0.075), M.glove, 0, 0, 0);
   add(handL, new THREE.CylinderGeometry(0.03, 0.038, 0.24, 10), M.sleeve, -0.09, -0.075, 0.06, 1.35, -0.5, -0.35);
 
+  const optic = buildOptic(M, OPTIC_Y, 0.03, 1.1);
+  group.add(optic.group);
+
   return {
     group,
+    stock,
+    optic: optic.group,
+    reticle: optic.ring,
     slide: bolt,
     mag,
     magRest: mag.position.clone(),
@@ -282,6 +329,9 @@ function buildAK47(M) {
     baseRot: new THREE.Euler(0.012, -0.05, 0.01),
     adsPos: new THREE.Vector3(0.0, -0.079, -0.4),
     adsRot: new THREE.Euler(0.0, 0.0, 0.0),
+    sights: { rearY: OPTIC_Y, rearZ: 0.03, frontY: OPTIC_Y, frontZ: -0.22 },
+    adsEye: 0.6,
+    adsScale: 0.85,
     scale: 1,
   };
 }
@@ -308,10 +358,10 @@ function buildM416(M) {
   add(group, CYL(0.014, 0.014, 0.05, 12), M.steelDark, 0, 0.022, -0.47, Math.PI / 2); // muzzle device
 
   // sights
-  add(group, B(0.024, 0.03, 0.03), M.steelDark, 0, 0.06, -0.05);
-  add(group, B(0.006, 0.014, 0.006), M.accent, 0, 0.078, -0.05);
-  add(group, B(0.03, 0.035, 0.03), M.steelDark, 0, 0.07, -0.36);
-  add(group, B(0.004, 0.018, 0.004), M.accent, 0, 0.09, -0.36);
+  add(group, B(0.024, 0.014, 0.03), M.steelDark, 0, 0.05, 0.06);
+  add(group, B(0.006, 0.008, 0.006), M.accent, 0, 0.058, 0.06);
+  add(group, B(0.03, 0.016, 0.03), M.steelDark, 0, 0.05, -0.36);
+  add(group, B(0.004, 0.008, 0.004), M.accent, 0, 0.058, -0.36);
 
   // magazine (straight, slight forward rake)
   const mag = new THREE.Group();
@@ -330,28 +380,40 @@ function buildM416(M) {
   add(group, B(0.02, 0.005, 0.06), M.steelDark, 0, -0.04, 0.005);
   const trigger = add(group, B(0.007, 0.02, 0.007), M.accent, 0, -0.028, 0.005, 0.2);
 
-  // buffer tube + stock
-  add(group, CYL(0.018, 0.018, 0.16, 10), M.steelDark, 0, 0.012, 0.19, Math.PI / 2);
-  add(group, B(0.048, 0.075, 0.16), M.polymer, 0, 0.005, 0.3);
-  add(group, B(0.052, 0.09, 0.02), M.polymer, 0, 0.0, 0.38);
+  // buffer tube + stock, grouped so it slides out of the sight picture when aiming
+  const stock = new THREE.Group();
+  stock.userData.stock = true;
+  group.add(stock);
+  add(stock, CYL(0.018, 0.018, 0.16, 10), M.steelDark, 0, 0.012, 0.19, Math.PI / 2);
+  add(stock, B(0.048, 0.075, 0.16), M.polymer, 0, 0.005, 0.3);
+  add(stock, B(0.052, 0.09, 0.02), M.polymer, 0, 0.0, 0.38);
 
-  // hands
+  // hands (own group so they can leave the ADS frame)
+  const hands = new THREE.Group();
+  hands.userData.hands = true;
+  group.add(hands);
   const handR = new THREE.Group();
   handR.position.set(0.005, -0.05, 0.08);
   handR.rotation.set(0.3, 0.05, 0);
-  group.add(handR);
+  hands.add(handR);
   add(handR, B(0.048, 0.068, 0.058), M.glove, 0.004, -0.008, 0);
   add(handR, new THREE.CylinderGeometry(0.029, 0.04, 0.23, 10), M.sleeve, 0.034, -0.088, 0.12, 1.2, 0.2, 0.12);
 
   const handL = new THREE.Group();
   handL.position.set(-0.01, -0.028, -0.24);
   handL.rotation.set(0.22, 0.18, 0.3);
-  group.add(handL);
+  hands.add(handL);
   add(handL, B(0.052, 0.058, 0.07), M.glove, 0, 0, 0);
   add(handL, new THREE.CylinderGeometry(0.029, 0.037, 0.23, 10), M.sleeve, -0.085, -0.072, 0.06, 1.35, -0.5, -0.35);
 
+  const optic = buildOptic(M, OPTIC_Y, 0.03, 1.1);
+  group.add(optic.group);
+
   return {
     group,
+    stock,
+    optic: optic.group,
+    reticle: optic.ring,
     slide: bolt,
     mag,
     magRest: mag.position.clone(),
@@ -362,6 +424,9 @@ function buildM416(M) {
     baseRot: new THREE.Euler(0.012, -0.05, 0.01),
     adsPos: new THREE.Vector3(0.0, -0.109, -0.44),
     adsRot: new THREE.Euler(0.0, 0.0, 0.0),
+    sights: { rearY: OPTIC_Y, rearZ: 0.03, frontY: OPTIC_Y, frontZ: -0.22 },
+    adsEye: 0.62,
+    adsScale: 0.85,
     scale: 1,
   };
 }
@@ -534,7 +599,7 @@ class Gun {
     this.flashT = 0.055;
     this.flash.visible = true;
     this.flash.rotation.z = Math.random() * Math.PI * 2;
-    const sc = cfg.flashScale * (0.85 + Math.random() * 0.4);
+    const sc = cfg.flashScale * (0.85 + Math.random() * 0.4) * (1 - 0.6 * ads);
     this.flash.scale.set(sc, sc, sc);
     this.flashLight.intensity = 3.4 * cfg.flashScale;
     audio.shot(cfg.sound);
@@ -612,6 +677,30 @@ class Gun {
     }
   }
 
+  // Where the model has to sit so the eye looks straight down the sight line.
+  // The eye sits on the line through the rear notch and the front post, so both
+  // project onto the screen centre whatever the ADS scale is.
+  adsAnchor() {
+    const m = this.model;
+    const s = this.adsScale();
+    const sg = m.sights;
+    const ze = this.adsEye();
+    if (!sg || !ze) return { x: 0, y: m.adsPos.y, z: m.adsPos.z };
+    const slope = (sg.rearY - sg.frontY) / (sg.rearZ - sg.frontZ || 1);
+    const ye = sg.rearY + slope * (ze - sg.rearZ);
+    // use the scale the model is actually drawn at, portrait framing included
+    const sEff = (m.scale || 1) * this.scaleMul * s;
+    return { x: 0, y: -ye * sEff, z: -ze * sEff };
+  }
+
+  adsScale() {
+    return this.model.adsScale || 1;
+  }
+
+  adsEye() {
+    return this.model.adsEye || 0.6;
+  }
+
   // pose for this frame: sway, bob, recoil, reload and the aim-down-sights blend
   applyPose(dt, player, equipT, lookVel) {
     const m = this.model;
@@ -619,8 +708,8 @@ class Gun {
     const hip = 1 - ads;
     const moving = player && player.horizontalSpeed > 0.6 && player.onGround;
     if (moving) this.bobPhase += dt * (5.6 + player.horizontalSpeed * 0.5);
-    const bobX = Math.sin(this.bobPhase) * (moving ? 0.006 : 0.0012) * (1 - ads * 0.85);
-    const bobY = Math.abs(Math.cos(this.bobPhase)) * (moving ? 0.005 : 0.0009) * (1 - ads * 0.85);
+    const bobX = Math.sin(this.bobPhase) * (moving ? 0.006 : 0.0012) * hip;
+    const bobY = Math.abs(Math.cos(this.bobPhase)) * (moving ? 0.005 : 0.0009) * hip;
 
     let reloadRotX = 0;
     let reloadRotZ = 0;
@@ -645,18 +734,23 @@ class Gun {
     const baseX = m.basePos.x * this.xScale + this.xOffset;
     const baseY = m.basePos.y + this.yOffset;
     const baseZ = m.basePos.z + this.zOffset;
-    const kick = 1 - ads * 0.55;
+    const kick = hip; // the sight picture must not drift: recoil shows in the world, not the optic
+    const aim = this.adsAnchor();
 
     m.group.position.set(
-      lerp(baseX, m.adsPos.x, ads) + bobX + lookVel.x * 1.4 * hip,
-      lerp(baseY, m.adsPos.y, ads) + bobY + reloadPosY - this.recoil * 0.012 * kick - equipDip,
-      lerp(baseZ, m.adsPos.z, ads) + this.recoil * 0.055 * kick + reloadPosZ
+      lerp(baseX, aim.x, ads) + bobX + lookVel.x * 1.4 * hip,
+      lerp(baseY, aim.y, ads) + bobY + reloadPosY - this.recoil * 0.012 * kick - equipDip,
+      lerp(baseZ, aim.z, ads) + this.recoil * 0.055 * kick + reloadPosZ
     );
     m.group.rotation.set(
       lerp(m.baseRot.x, m.adsRot.x, ads) + reloadRotX - this.recoil * 0.26 * kick + lookVel.y * 0.6 * hip - equipDip * 0.6,
       lerp(m.baseRot.y, m.adsRot.y, ads) + lookVel.x * 0.9 * hip,
       lerp(m.baseRot.z, m.adsRot.z, ads) + reloadRotZ + bobX * 0.8
     );
+    if (m.stock) m.stock.position.z = ads * 0.85;
+    if (m.hands) m.hands.visible = ads < 0.55;
+    const scl = (m.scale || 1) * this.scaleMul * lerp(1, this.adsScale(), ads);
+    if (Math.abs(m.group.scale.x - scl) > 1e-5) m.group.scale.setScalar(scl);
     m.slide.position.z = Math.min(1, this.recoil) * 0.042;
     if (m.trigger) m.trigger.rotation.x = 0.25 + Math.min(1, this.recoil) * 0.35;
     if (m.mag) m.mag.position.y = m.magRest.y + magOffset;
@@ -680,7 +774,7 @@ export class WeaponSystem {
 
     this.scene = new THREE.Scene();
     this.baseFov = 50;
-    this.adsFov = 44; // the weapon view narrows a little with the sights
+    this.adsFov = 19; // the weapon view narrows with the sights so the sight picture stays readable
     this.camera = new THREE.PerspectiveCamera(this.baseFov, 1, 0.01, 12);
     this.scene.add(this.camera);
 

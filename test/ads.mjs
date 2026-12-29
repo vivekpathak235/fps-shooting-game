@@ -17,7 +17,7 @@ await page.setViewport({ width: 1280, height: 720 });
 const errs = [];
 page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 page.on('pageerror', (e) => errs.push(e.message));
-await page.goto(URL, { waitUntil: 'networkidle2', timeout: 90000 });
+await page.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
 await page.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
 await page.click('#start');
 await sleep(800);
@@ -275,6 +275,61 @@ const reloadAds = await page.evaluate(() => {
   return { before, during, after };
 });
 check('reload drops the sights, then they come back', reloadAds.before > 0.9 && reloadAds.during < 0.2 && reloadAds.after > 0.9, JSON.stringify(reloadAds));
+
+// ---------------------------------------------------------------- 8b. the dot IS the aim point
+const aim = await page.evaluate(() => {
+  const { weapons, player, camera, THREE } = window.__fps;
+  weapons.switchTo('ak47');
+  const g = weapons.guns.ak47;
+  g.state.mag = 30;
+  g.state.reloading = false;
+  g.cooldown = 0;
+  window.__fps.setPos(16, -6);
+  player.lookAt(0, 0);
+  window.__fps.setAds(true);
+  window.__fps.simulate(0.7);
+  const cam = weapons.camera;
+  cam.updateMatrixWorld();
+  const wp = new THREE.Vector3();
+  const ndc = () => {
+    cam.updateMatrixWorld();
+    g.model.group.updateMatrixWorld(true);
+    g.model.reticle.getWorldPosition(wp);
+    const n = wp.clone().project(cam);
+    return { x: (n.x * 0.5 + 0.5) * 100, y: (0.5 - n.y * 0.5) * 100 };
+  };
+  const start = ndc();
+  const samples = [];
+  for (let i = 0; i < 12; i++) {
+    g.cooldown = 0;
+    window.__fps.input.firing = true;
+    window.__fps.simulate(1 / 60);
+    window.__fps.input.firing = false;
+    samples.push(ndc());
+  }
+  window.__fps.simulate(1.2);
+  player.lookAt(0, 0);
+  window.__fps.simulate(0.2);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  const eye = camera.position.clone();
+  g.cooldown = 0;
+  window.__fps.input.firing = true;
+  window.__fps.simulate(1 / 60);
+  window.__fps.input.firing = false;
+  const decal = weapons.decals[weapons.decals.length - 1];
+  let angle = null;
+  if (decal) {
+    const toHit = decal.position.clone().sub(eye).normalize();
+    angle = (Math.acos(Math.min(1, Math.max(-1, toHit.dot(dir)))) * 180) / Math.PI;
+  }
+  window.__fps.setAds(false);
+  const worstX = Math.max(...samples.map((s) => Math.abs(s.x - 50)));
+  const worstY = Math.max(...samples.map((s) => Math.abs(s.y - 50)));
+  return { start, worstX, worstY, angle };
+});
+check('red dot sits on the crosshair', Math.abs(aim.start.x - 50) < 0.6 && Math.abs(aim.start.y - 50) < 0.6, `reticle at ${aim.start.x.toFixed(1)}%, ${aim.start.y.toFixed(1)}% of the frame`);
+check('red dot stays on the crosshair through a full magazine', aim.worstX < 1 && aim.worstY < 1, `worst drift ${aim.worstX.toFixed(2)}% x, ${aim.worstY.toFixed(2)}% y over 12 rounds`);
+check('bullet impact lands on the dot', aim.angle !== null && aim.angle < 0.6, `impact ${aim.angle === null ? 'missing' : aim.angle.toFixed(2) + ' deg off the centre ray'}`);
 
 // ---------------------------------------------------------------- 9. screenshots
 await page.evaluate(() => {
