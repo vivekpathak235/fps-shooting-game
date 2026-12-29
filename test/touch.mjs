@@ -28,7 +28,7 @@ const rects = await page.evaluate(() => {
     const b = document.getElementById(id).getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, left: b.left, right: b.right };
   };
-  return { fire: c('btnFire'), stick: c('stick') };
+  return { fire: c('btnFire'), stick: c('stick'), swap: c('btnSwap') };
 });
 const touch = (type, pts) =>
   client.send('Input.dispatchTouchEvent', {
@@ -47,7 +47,17 @@ const st = () =>
       move: { ...window.__fps.input.move },
     };
   });
-const resetAmmo = () => page.evaluate(() => { window.__fps.pistol.state.mag = 12; window.__fps.pistol.state.reloading = false; window.__fps.pistol.cooldown = 0; });
+const resetAmmo = () =>
+  page.evaluate(() => {
+    const w = window.__fps.weapons;
+    for (const id of Object.keys(w.guns)) {
+      const g = w.guns[id];
+      g.state.mag = g.config.magSize;
+      g.state.reloading = false;
+      g.cooldown = 0;
+    }
+    w.switchTo('ak47');
+  });
 
 console.log('sensitivity', await page.evaluate(() => window.__fps.getSensitivity()));
 
@@ -142,6 +152,32 @@ const sensOut = await page.evaluate(() => {
   return { before, after, stored };
 });
 check('6. look sensitivity is adjustable and saved', sensOut.after === 1.6 && sensOut.stored === '1.6', JSON.stringify(sensOut));
+
+// ---------- 7. SWAP button ----------
+const w1 = await page.evaluate(() => ({ id: window.__fps.weapons.activeId, hud: document.getElementById('weaponName').textContent }));
+await page.evaluate(() => window.__fps.weapons.switchTo('ak47'));
+await sleep(120);
+await touch('touchStart', [{ x: rects.swap.x, y: rects.swap.y, id: 1 }]);
+await sleep(80);
+await touch('touchEnd', []);
+await sleep(200);
+const w2 = await page.evaluate(() => ({ id: window.__fps.weapons.activeId, hud: document.getElementById('weaponName').textContent }));
+check('7. SWAP button changes weapon on touch', w2.id !== 'ak47' && w2.hud !== 'AK-47', `${w1.id} -> ${w2.id}, HUD "${w2.hud}"`);
+
+// ---------- 8. rifle fires automatically while FIRE is held ----------
+const akBurst = await page.evaluate(() => {
+  const w = window.__fps.weapons;
+  w.switchTo('ak47');
+  const g = w.guns.ak47;
+  g.state.mag = 30;
+  g.cooldown = 0;
+  const before = w.shots;
+  window.__fps.input.firing = true;
+  window.__fps.simulate(1.0);
+  window.__fps.input.firing = false;
+  return { shots: w.shots - before, mag: g.state.mag };
+});
+check('8. AK-47 auto-fires while FIRE is held', akBurst.shots >= 8 && akBurst.mag <= 22, `${akBurst.shots} rounds in 1 s, mag ${akBurst.mag}`);
 
 console.log('\nerrors:', errs.slice(0, 4));
 console.log(`${results.filter((r) => r.ok).length}/${results.length} touch checks passed`);

@@ -43,24 +43,29 @@ export class AudioFX {
     return src;
   }
 
-  // Gunshot: sharp crack + body + tail.
-  shot() {
+  // Gunshot: sharp crack + body + tail. Profile tunes the character per weapon.
+  shot(profile = 'pistol') {
     if (!this.ctx || !this.enabled) return;
+    const P = {
+      pistol: { crackF: 2400, crackGain: 1.0, crackDecay: 0.09, bodyF: 1600, bodyF2: 280, bodyGain: 0.55, thumpF: 150, thumpF2: 48, thumpGain: 0.5, tail: 0.5, out: 0.9 },
+      ak: { crackF: 1500, crackGain: 1.15, crackDecay: 0.13, bodyF: 1100, bodyF2: 190, bodyGain: 0.95, thumpF: 110, thumpF2: 34, thumpGain: 0.95, tail: 0.85, out: 1.05 },
+      m416: { crackF: 3000, crackGain: 0.95, crackDecay: 0.07, bodyF: 2100, bodyF2: 420, bodyGain: 0.5, thumpF: 175, thumpF2: 60, thumpGain: 0.42, tail: 0.38, out: 0.85 },
+    }[profile] || {};
     const t = this._now();
     const out = this.ctx.createGain();
-    out.gain.value = 0.9;
+    out.gain.value = P.out;
     out.connect(this.master);
 
     // crack
     const n1 = this._noiseSource(0.06);
     const bp = this.ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 2400;
+    bp.frequency.value = P.crackF;
     bp.Q.value = 0.9;
     const g1 = this.ctx.createGain();
     g1.gain.setValueAtTime(0.0001, t);
-    g1.gain.exponentialRampToValueAtTime(1.0, t + 0.004);
-    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    g1.gain.exponentialRampToValueAtTime(P.crackGain, t + 0.004);
+    g1.gain.exponentialRampToValueAtTime(0.001, t + P.crackDecay);
     n1.connect(bp).connect(g1).connect(out);
     n1.start(t);
     n1.stop(t + 0.12);
@@ -69,11 +74,11 @@ export class AudioFX {
     const n2 = this._noiseSource(0.25);
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1600, t);
-    lp.frequency.exponentialRampToValueAtTime(280, t + 0.22);
+    lp.frequency.setValueAtTime(P.bodyF, t);
+    lp.frequency.exponentialRampToValueAtTime(P.bodyF2, t + 0.22);
     const g2 = this.ctx.createGain();
     g2.gain.setValueAtTime(0.0001, t);
-    g2.gain.exponentialRampToValueAtTime(0.55, t + 0.006);
+    g2.gain.exponentialRampToValueAtTime(P.bodyGain, t + 0.006);
     g2.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
     n2.connect(lp).connect(g2).connect(out);
     n2.start(t);
@@ -82,10 +87,10 @@ export class AudioFX {
     // low thump
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(150, t);
-    osc.frequency.exponentialRampToValueAtTime(48, t + 0.14);
+    osc.frequency.setValueAtTime(P.thumpF, t);
+    osc.frequency.exponentialRampToValueAtTime(P.thumpF2, t + 0.14);
     const g3 = this.ctx.createGain();
-    g3.gain.setValueAtTime(0.5, t);
+    g3.gain.setValueAtTime(P.thumpGain, t);
     g3.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
     osc.connect(g3).connect(out);
     osc.start(t);
@@ -99,7 +104,7 @@ export class AudioFX {
     const g4 = this.ctx.createGain();
     g4.gain.setValueAtTime(0.0001, t + 0.03);
     g4.gain.exponentialRampToValueAtTime(0.12, t + 0.06);
-    g4.gain.exponentialRampToValueAtTime(0.0005, t + 0.5);
+    g4.gain.exponentialRampToValueAtTime(0.0005, t + P.tail);
     n3.connect(hp).connect(g4).connect(this.master);
     n3.start(t + 0.02);
     n3.stop(t + 0.55);

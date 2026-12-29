@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createWorld } from './world.js';
 import { Player } from './player.js';
-import { Pistol, MAG_SIZE, RESERVE } from './weapon.js';
+import { WeaponSystem } from './weapon.js';
 import { Input } from './input.js';
 import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
@@ -13,6 +13,7 @@ const loadFill = document.getElementById('loadfill');
 const errBox = document.getElementById('err');
 const ammoEl = document.getElementById('ammo');
 const ammoMagEl = document.getElementById('ammoMag');
+const weaponNameEl = document.getElementById('weaponName');
 const ammoResEl = document.getElementById('ammoRes');
 const fpsEl = document.getElementById('fps');
 const reloadEl = document.getElementById('reload');
@@ -58,7 +59,7 @@ if (input.isTouch) document.body.classList.add('touch');
 
 let world;
 let player;
-let pistol;
+let weapons;
 let enemies;
 let running = false;
 let ready = false;
@@ -70,10 +71,15 @@ let hudTimer = 0;
 let hitmarkT = 0;
 let spreadPx = 5;
 
-function updateAmmo(mag) {
+function updateAmmo(info) {
+  const mag = typeof info === 'number' ? info : info.mag;
   ammoMagEl.textContent = String(mag);
   ammoResEl.textContent = '∞';
   ammoEl.classList.toggle('low', mag <= 3);
+}
+
+function updateWeapon(id, name) {
+  if (weaponNameEl) weaponNameEl.textContent = name;
 }
 
 function setReloading(on) {
@@ -94,14 +100,15 @@ async function main() {
 
   player = new Player(camera, world, input);
   enemies = new Enemies(world, scene, { maxAlive: isMobile ? 5 : 8 });
-  pistol = new Pistol(world, input, {
+  weapons = new WeaponSystem(world, input, {
     onAmmo: updateAmmo,
+    onWeapon: updateWeapon,
     onReload: setReloading,
     onHit,
     getTargets: () => world.targets.concat(enemies.targets),
   });
-  pistol.setEnvironment(scene.environment);
-  pistol.setAspect(window.innerWidth / window.innerHeight);
+  weapons.setEnvironment(scene.environment);
+  weapons.setAspect(window.innerWidth / window.innerHeight);
 
   // quality trim for phones
   if (isMobile) {
@@ -110,7 +117,7 @@ async function main() {
     world.sun.shadow.map = null;
   }
 
-  updateAmmo(MAG_SIZE, RESERVE);
+  updateAmmo({ mag: weapons.state.mag });
   ready = true;
   startBtn.disabled = false;
   startBtn.textContent = input.isTouch ? 'Tap to play' : 'Click to play';
@@ -130,11 +137,13 @@ async function main() {
         pitch: player.pitch,
         onGround: player.onGround,
         speed: player.horizontalSpeed,
-        mag: pistol.state.mag,
-        reserve: pistol.state.reserve,
-        reloading: pistol.state.reloading,
-        shots: pistol.shots,
-        hits: pistol.hits,
+        mag: weapons.state.mag,
+        reserve: weapons.state.reserve === Infinity ? 'unlimited' : weapons.state.reserve,
+        reloading: weapons.state.reloading,
+        shots: weapons.shots,
+        hits: weapons.hits,
+        weapon: weapons.activeId,
+        weapons: weapons.debugState(),
         fps: fpsValue,
         colliders: world.colliders.length,
         targets: world.targets.length,
@@ -163,18 +172,18 @@ async function main() {
       input.firing = false;
     },
     reload() {
-      pistol.startReload();
+      weapons.startReload();
     },
     simulate(seconds, step = 1 / 60) {
       const n = Math.max(1, Math.round(seconds / step));
       for (let i = 0; i < n; i++) {
         if (player) player.update(step);
-        if (pistol) pistol.update(step, player);
+        if (weapons) weapons.update(step, player);
         if (enemies) enemies.update(step, player);
       }
       return {
-        shots: pistol ? pistol.shots : 0,
-        mag: pistol ? pistol.state.mag : 0,
+        shots: weapons ? weapons.shots : 0,
+        mag: weapons ? weapons.state.mag : 0,
         pos: player ? player.pos.toArray() : null,
         yaw: player ? player.yaw : 0,
         pitch: player ? player.pitch : 0,
@@ -187,20 +196,20 @@ async function main() {
       const n = Math.max(1, Math.round(seconds / step));
       for (let i = 0; i < n; i++) {
         if (player) player.update(step);
-        if (pistol) pistol.update(step, player);
+        if (weapons) weapons.update(step, player);
         if (enemies) enemies.update(step, player);
       }
       renderer.clear();
       renderer.render(scene, camera);
       renderer.clearDepth();
-      renderer.render(pistol.scene, pistol.camera);
+      renderer.render(weapons.scene, weapons.camera);
       updateHud(step);
     },
     renderOnce() {
       renderer.clear();
       renderer.render(scene, camera);
       renderer.clearDepth();
-      renderer.render(pistol.scene, pistol.camera);
+      renderer.render(weapons.scene, weapons.camera);
     },
     THREE,
     get scene() {
@@ -212,8 +221,11 @@ async function main() {
     get player() {
       return player;
     },
+    get weapons() {
+      return weapons;
+    },
     get pistol() {
-      return pistol;
+      return weapons.guns.pistol;
     },
     get renderer() {
       return renderer;
@@ -237,9 +249,9 @@ async function main() {
 }
 
 function updateHud(dt) {
-  if (pistol) {
+  if (weapons) {
     const movingSpread = Math.min(1, player.horizontalSpeed / player.walkSpeed);
-    const target = 5 + movingSpread * 7 + Math.min(1, pistol.recoil) * 7 + (player.onGround ? 0 : 6);
+    const target = 5 + movingSpread * 7 + Math.min(1, weapons.active.recoil) * 7 + (player.onGround ? 0 : 6);
     spreadPx += (target - spreadPx) * Math.min(1, dt * 14);
     crosshair.style.setProperty('--spread', `${spreadPx.toFixed(1)}px`);
   }
@@ -270,7 +282,7 @@ function loop(now) {
 
   if (running && player) {
     player.update(dt);
-    pistol.update(dt, player);
+    weapons.update(dt, player);
     enemies.update(dt, player);
     world.update(dt, player.pos);
   }
@@ -279,7 +291,7 @@ function loop(now) {
   renderer.clear();
   renderer.render(scene, camera);
   renderer.clearDepth();
-  renderer.render(pistol.scene, pistol.camera);
+  renderer.render(weapons.scene, weapons.camera);
   requestAnimationFrame(loop);
 }
 
@@ -316,7 +328,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
   renderer.setSize(w, h, false);
-  if (pistol) pistol.setAspect(w / h);
+  if (weapons) weapons.setAspect(w / h);
 });
 
 document.addEventListener('visibilitychange', () => {

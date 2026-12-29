@@ -130,24 +130,28 @@ check('doorway is walkable', c2.pos[2] < -13.0, `entered to z ${c2.pos[2].toFixe
 
 // ---------------------------------------------------------------- shooting
 await page.evaluate(() => {
+  const w = window.__fps.weapons;
+  w.switchTo('pistol');
+  w.guns.pistol.state.mag = 12;
+  w.guns.pistol.cooldown = 0;
   window.__fps.setPos(16, -8);
   window.__fps.look(0, 0);
   window.__fps.advance(0.2);
 });
 const before = await st();
 await page.evaluate(() => {
-  window.__fps.pistol.decals.forEach((d) => d.parent && d.parent.remove(d));
-  window.__fps.pistol.decals.length = 0;
-  window.__fps.pistol.hits = 0;
-  window.__fps.pistol.shots = 0;
-  window.__fps.pistol.cooldown = 0;
+  window.__fps.weapons.decals.forEach((d) => d.parent && d.parent.remove(d));
+  window.__fps.weapons.decals.length = 0;
+  window.__fps.weapons.hits = 0;
+  window.__fps.weapons.shots = 0;
+  window.__fps.weapons.active.cooldown = 0;
   window.__fps.fire();
-  window.__fps.advance(0.15);
+  window.__fps.advance(0.017);
   window.__fps.stopFire();
 });
 const shot = await st();
 const decal = await page.evaluate(() => {
-  const d = window.__fps.pistol.decals[window.__fps.pistol.decals.length - 1];
+  const d = window.__fps.weapons.decals[window.__fps.weapons.decals.length - 1];
   return d ? d.position.toArray() : null;
 });
 check('left click fires a round', shot.shots === 1 && shot.mag === 11, `shots ${shot.shots}, mag ${shot.mag}`);
@@ -161,9 +165,9 @@ check(
 // fire rate + ammo
 await page.evaluate(() => {
   for (let i = 0; i < 5; i++) {
-    window.__fps.pistol.cooldown = 0;
+    window.__fps.weapons.active.cooldown = 0;
     window.__fps.fire();
-    window.__fps.advance(0.2);
+    window.__fps.advance(0.017);
     window.__fps.stopFire();
   }
 });
@@ -180,14 +184,14 @@ const r1 = await st();
 check('R reloads the magazine', r1.mag === 12, `mag ${r1.mag}`);
 check(
   'reserve ammo never depletes',
-  r1.reserve === beforeReload.reserve,
+  r1.reserve === beforeReload.reserve && r1.reserve === 'unlimited',
   `reserve ${r1.reserve} (was ${beforeReload.reserve})`
 );
 
 // empty magazine does nothing but click
 await page.evaluate(() => {
-  window.__fps.pistol.state.mag = 0;
-  window.__fps.pistol.cooldown = 0;
+  window.__fps.weapons.state.mag = 0;
+  window.__fps.weapons.active.cooldown = 0;
   window.__fps.fire();
   window.__fps.advance(0.1);
   window.__fps.stopFire();
@@ -195,6 +199,77 @@ await page.evaluate(() => {
 });
 const r2 = await st();
 check('empty mag auto-reloads', r2.mag === 12, `mag ${r2.mag}`);
+
+// ---------------------------------------------------------------- weapons
+const w0 = await page.evaluate(() => {
+  const w = window.__fps.weapons;
+  w.switchTo('ak47');
+  w.guns.ak47.state.mag = 30;
+  w.guns.m416.state.mag = 30;
+  w.guns.pistol.state.mag = 12;
+  return { state: w.debugState(), hud: document.getElementById('weaponName').textContent };
+});
+check('three weapons exist and switch', !!w0.state.guns.ak47 && !!w0.state.guns.m416 && !!w0.state.guns.pistol && w0.state.active === 'ak47', JSON.stringify(Object.keys(w0.state.guns)));
+check('HUD shows the equipped weapon', w0.hud === 'AK-47', `HUD "${w0.hud}"`);
+
+async function burst(id, seconds) {
+  return page.evaluate(
+    ({ id, seconds }) => {
+      const w = window.__fps.weapons;
+      w.switchTo(id);
+      const g = w.guns[id];
+      g.state.mag = g.config.magSize;
+      g.state.reloading = false;
+      g.cooldown = 0;
+      window.__fps.player.pitch = 0;
+      const before = w.shots;
+      window.__fps.input.firing = true;
+      window.__fps.simulate(seconds);
+      window.__fps.input.firing = false;
+      return { shots: w.shots - before, mag: g.state.mag, pitch: window.__fps.player.pitch };
+    },
+    { id, seconds }
+  );
+}
+
+const ak = await burst('ak47', 1.0);
+const m4 = await burst('m416', 1.0);
+const pis = await burst('pistol', 1.0);
+check('AK-47 fires at its own rate', ak.shots >= 8 && ak.shots <= 11, `${ak.shots} rounds in 1 s (600 rpm target)`);
+check('M416 fires faster than the AK', m4.shots > ak.shots, `M416 ${m4.shots} vs AK ${ak.shots} rounds in 1 s`);
+check('pistol keeps its slower rate', pis.shots < ak.shots, `pistol ${pis.shots} vs AK ${ak.shots} rounds in 1 s`);
+check('AK kicks the camera harder than the M416', ak.pitch > m4.pitch * 1.4, `pitch climb AK ${ak.pitch.toFixed(3)} vs M416 ${m4.pitch.toFixed(3)}`);
+
+const indep = await page.evaluate(() => {
+  const w = window.__fps.weapons;
+  w.switchTo('ak47');
+  w.guns.ak47.state.mag = 30;
+  w.guns.m416.state.mag = 30;
+  w.guns.ak47.cooldown = 0;
+  window.__fps.input.firing = true;
+  window.__fps.simulate(0.35);
+  window.__fps.input.firing = false;
+  const akMag = w.guns.ak47.state.mag;
+  w.switchTo('m416');
+  w.guns.m416.cooldown = 0;
+  window.__fps.input.firing = true;
+  window.__fps.simulate(0.2);
+  window.__fps.input.firing = false;
+  const m4Mag = w.guns.m416.state.mag;
+  w.switchTo('ak47');
+  return { akMag, m4Mag, akAfter: w.guns.ak47.state.mag, m4After: w.guns.m416.state.mag, active: w.activeId };
+});
+check('each weapon keeps its own magazine', indep.akMag < 30 && indep.m4Mag < 30 && indep.akAfter === indep.akMag && indep.m4After === indep.m4Mag, JSON.stringify(indep));
+
+const reloadM4 = await page.evaluate(() => {
+  const w = window.__fps.weapons;
+  w.switchTo('m416');
+  w.guns.m416.state.mag = 4;
+  w.startReload();
+  window.__fps.simulate(2.2);
+  return { mag: w.guns.m416.state.mag, akMag: w.guns.ak47.state.mag };
+});
+check('M416 reload refills to 30 without touching the AK', reloadM4.mag === 30 && reloadM4.akMag === indep.akMag, JSON.stringify(reloadM4));
 
 // ---------------------------------------------------------------- enemies
 const e0 = await page.evaluate(() => {
@@ -220,26 +295,28 @@ const e1 = await page.evaluate(() => {
 check('enemy walks toward the player', e1.d1 < e1.d0 - 2.0, `${e1.d0.toFixed(1)} m -> ${e1.d1.toFixed(1)} m in 2 s`);
 
 const e2 = await page.evaluate(() => {
-  const { enemies, player, pistol } = window.__fps;
+  const { enemies, player, weapons } = window.__fps;
   enemies.reset();
   player.teleport(0, 30);
   const e = enemies.spawnAt(0, 22);
   const eye = player.camera.position.y;
-  const target = e.pos.y + 1.15;
-  const ahead = player.pos.z - e.pos.z;
-  player.lookAt(0, Math.atan2(target - eye, ahead));
-  pistol.state.mag = 12;
-  pistol.state.reloading = false;
-  const hitsBefore = pistol.hits;
+  const aim = Math.atan2(e.pos.y + 1.15 - eye, player.pos.z - e.pos.z);
+  weapons.switchTo('pistol');
+  const g = weapons.guns.pistol;
+  g.state.mag = 12;
+  g.state.reloading = false;
+  const hitsBefore = weapons.hits;
+  const shotsBefore = weapons.shots;
   for (let i = 0; i < 4; i++) {
-    pistol.cooldown = 0;
-    window.__fps.fire();
-    window.__fps.advance(0.12);
-    window.__fps.stopFire();
+    player.lookAt(0, aim);
+    g.cooldown = 0;
+    window.__fps.input.firing = true;
+    window.__fps.simulate(0.05);
+    window.__fps.input.firing = false;
   }
-  return { kills: enemies.state().kills, alive: enemies.state().alive, dead: e.dead, hits: pistol.hits - hitsBefore };
+  return { kills: enemies.state().kills, alive: enemies.state().alive, dead: e.dead, hits: weapons.hits - hitsBefore, shots: weapons.shots - shotsBefore };
 });
-check('enemy takes hits and dies', e2.kills === 1 && e2.dead, `kills ${e2.kills}, hits ${e2.hits}`);
+check('enemy takes hits and dies', e2.kills === 1 && e2.dead, `kills ${e2.kills}, hits ${e2.hits}, shots ${e2.shots}`);
 
 const e3 = await page.evaluate(() => {
   window.__fps.advance(6.0);
@@ -260,7 +337,7 @@ await page.evaluate(() => {
   window.__fps.setPos(-6, -2);
   window.__fps.look(0.9, -0.02);
   window.__fps.advance(0.3);
-  window.__fps.pistol.cooldown = 0;
+  window.__fps.weapons.active.cooldown = 0;
   window.__fps.fire();
   window.__fps.advance(0.03);
   window.__fps.stopFire();

@@ -47,6 +47,11 @@
   #ammo .sep{opacity:.45;font-size:20px}
   #ammoRes{font-size:16px;opacity:.6}
   #ammo.low #ammoMag{color:#ff6a55}
+  #weaponName{
+    position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));
+    font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:rgba(255,255,255,.55);
+    text-shadow:0 1px 3px rgba(0,0,0,.85);
+  }
   #reload{
     position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);
     font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#ffcf6b;
@@ -103,6 +108,10 @@
     right:calc(24px + env(safe-area-inset-right));bottom:calc(126px + env(safe-area-inset-bottom));
     width:60px;height:60px;
   }
+  #btnSwap{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
+    width:60px;height:60px;font-size:11px;
+  }
   #btnSprint{
     right:calc(126px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
     width:60px;height:60px;display:none;
@@ -146,7 +155,8 @@
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="fps">-- FPS</div>
-    <div id="ammo"><span id="ammoMag">12</span><span class="sep">/</span><span id="ammoRes">∞</span></div>
+    <div id="ammo"><span id="ammoMag">30</span><span class="sep">/</span><span id="ammoRes">∞</span></div>
+    <div id="weaponName">AK-47</div>
     <div id="reload">RELOADING</div>
     <div id="hint">WASD move · Mouse look · Left click fire · R reload · Space jump</div>
   </div>
@@ -156,6 +166,7 @@
     <div class="tbtn" id="btnFire">FIRE</div>
     <div class="tbtn" id="btnReload">RELOAD</div>
     <div class="tbtn" id="btnJump">JUMP</div>
+    <div class="tbtn" id="btnSwap">SWAP</div>
   </div>
 
   <div id="overlay">
@@ -168,6 +179,7 @@
         <b>Left click</b><span>fire</span>
         <b>R</b><span>reload</span>
         <b>Space</b><span>jump</span>
+        <b>1 / 2 / 3</b><span>AK-47 · M416 · pistol</span>
         <b>Esc</b><span>release cursor</span>
       </div>
       <div class="touchOnly" style="gap:6px 16px;justify-content:center;font:500 13px/1.5 ui-sans-serif,system-ui;color:rgba(255,255,255,.78);margin-bottom:20px">

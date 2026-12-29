@@ -97,6 +97,7 @@ class Enemy {
     g.position.copy(this.pos);
     this.meshes = [bodyMesh, ...this.legs];
     this.manager.scene.add(g);
+    g.updateMatrixWorld(true); // raycasts must see it before the next render
   }
 
   get alive() {
@@ -166,6 +167,7 @@ class Enemy {
     this.legs[0].rotation.x = swing;
     this.legs[1].rotation.x = -swing;
     this.group.position.set(this.pos.x, this.pos.y + Math.abs(Math.sin(this.phase)) * 0.02, this.pos.z);
+    this.group.updateMatrixWorld(true);
 
     // hit flash
     if (this.flash > 0) {

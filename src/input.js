@@ -10,6 +10,7 @@ export class Input {
     this.firing = false;
     this.jumpQueued = false;
     this.reloadQueued = false;
+    this.swapQueued = false;
     this.move = { x: 0, y: 0 }; // touch stick, -1..1
     this.locked = false;
     this.enabled = false;
@@ -204,6 +205,11 @@ export class Input {
       e.preventDefault();
       this.jumpQueued = true;
     });
+    const swap = document.getElementById('btnSwap');
+    if (swap) swap.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.swapQueued = true;
+    });
 
     // stop pull-to-refresh, pinch zoom and iOS double-tap zoom while playing
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
@@ -241,6 +247,12 @@ export class Input {
     const r = this.reloadQueued;
     this.reloadQueued = false;
     return r;
+  }
+
+  consumeWeaponSwap() {
+    const s = this.swapQueued;
+    this.swapQueued = false;
+    return s;
   }
 
   axis() {
