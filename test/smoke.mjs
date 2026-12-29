@@ -9,7 +9,7 @@ p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 p.on('pageerror', (e) => errs.push(e.message));
 p.on('requestfailed', (r) => failed.push(r.url()));
 p.on('response', (r) => { const u = r.url(); if (u.includes('/textures/') || u.includes('/hdri/')) tex.push(u.split('/').pop() + ' ' + r.status()); });
-await p.goto(URL, { waitUntil: 'networkidle2', timeout: 60000 });
+await p.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 60000 });
 await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 });
 await p.click('#start');
 await sleep(900);

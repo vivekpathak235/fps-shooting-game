@@ -4,10 +4,10 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { clamp, lerp, smoothstep, makeNoise2D, fbm, mulberry32 } from './utils.js';
 
 const BASE = import.meta.env.BASE_URL || './';
-const MAP = 240;
-const SEG = 200;
+const MAP = 400;
+const SEG = 240;
 const HALF = MAP / 2;
-const BOUND = 92; // playable half-extent: the invisible wall sits just outside it
+const BOUND = 146; // playable half-extent: the invisible wall sits just outside it
 
 // ---------------------------------------------------------------------------
 // texture loading
@@ -232,7 +232,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     let h = fbm(noise, x * 0.011 + 4.2, z * 0.011 + 7.7, 4) * 8.5;
     h += fbm(noiseB, x * 0.05, z * 0.05, 3) * 1.15;
     const r = Math.hypot(x * 0.85, z * 0.95);
-    h += smoothstep(64, 112, r) * 30;
+    h += smoothstep(138, 205, r) * 34;
     return h;
   }
 
@@ -242,6 +242,13 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     { x: 22, z: -24, r: 19 }, // warehouse
     { x: 15, z: 22, r: 13 }, // cabin
     { x: -32, z: 12, r: 11 }, // tower
+    // --- expansion ---
+    { x: 18, z: 74, r: 24 }, // north village
+    { x: 78, z: -6, r: 26 }, // quarry
+    { x: -72, z: -66, r: 20 }, // bunker line
+    { x: -84, z: 46, r: 16 }, // radio hill
+    { x: 60, z: 62, r: 18 }, // open field
+    { x: 0, z: -70, r: 16 }, // south checkpoint
   ];
   for (const p of pads) p.h = rawHeight(p.x, p.z);
 
@@ -423,6 +430,13 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     2.6,
     M.road
   );
+  // --- expansion roads ---
+  groundPatch([[0, 46], [2, 56], [8, 66], [16, 74]], 3.4, M.road);
+  groundPatch([[34, -24], [50, -18], [66, -12], [78, -6]], 3.4, M.road);
+  groundPatch([[-32, 12], [-50, 8], [-66, 24], [-84, 44]], 2.8, M.road);
+  groundPatch([[-18, -16], [-32, -34], [-52, -50], [-70, -64]], 2.8, M.road);
+  groundPatch([[0, 46], [22, 44], [42, 52], [58, 62]], 3.0, M.road);
+  groundPatch([[0, -34], [0, -52], [0, -70]], 3.2, M.road);
 
   // -------------------------------------------------------------------------
   // buildings
@@ -836,9 +850,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
 
   const pinePositions = [];
   const decPositions = [];
-  for (let i = 0; i < 900 && pinePositions.length < 150; i++) {
-    const x = (rnd() - 0.5) * 200;
-    const z = (rnd() - 0.5) * 200;
+  for (let i = 0; i < 2600 && pinePositions.length < 300; i++) {
+    const x = (rnd() - 0.5) * 330;
+    const z = (rnd() - 0.5) * 330;
     const r = Math.hypot(x * 0.9, z);
     if (r < 46) {
       if (!isFree(x, z, 4) || rnd() > 0.22) continue;
@@ -846,9 +860,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     if (!isFree(x, z, 2.5)) continue;
     pinePositions.push([x, z, 0.8 + rnd() * 0.9, rnd() * Math.PI * 2]);
   }
-  for (let i = 0; i < 900 && decPositions.length < 70; i++) {
-    const x = (rnd() - 0.5) * 190;
-    const z = (rnd() - 0.5) * 190;
+  for (let i = 0; i < 2200 && decPositions.length < 140; i++) {
+    const x = (rnd() - 0.5) * 320;
+    const z = (rnd() - 0.5) * 320;
     const r = Math.hypot(x * 0.9, z);
     if (r < 40) {
       if (!isFree(x, z, 5) || rnd() > 0.3) continue;
@@ -906,9 +920,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   }
   rockGeo.computeVertexNormals();
   const rocks = [];
-  for (let i = 0; i < 900 && rocks.length < 70; i++) {
-    const x = (rnd() - 0.5) * 205;
-    const z = (rnd() - 0.5) * 205;
+  for (let i = 0; i < 2400 && rocks.length < 150; i++) {
+    const x = (rnd() - 0.5) * 340;
+    const z = (rnd() - 0.5) * 340;
     if (!isFree(x, z, 1.5)) continue;
     rocks.push([x, z, 0.5 + rnd() * 1.6, rnd() * Math.PI * 2]);
   }
@@ -964,7 +978,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     g.setIndex(idxs);
     return g;
   })();
-  const tuftCount = 2600;
+  const tuftCount = 4200;
   const tuft = new THREE.InstancedMesh(bladeGeo, M.grassTuft, tuftCount);
   {
     const m = new THREE.Matrix4();
@@ -974,9 +988,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     const col = new THREE.Color();
     let placed = 0;
     for (let i = 0; i < tuftCount * 3 && placed < tuftCount; i++) {
-      const x = (rnd() - 0.5) * 150;
-      const z = (rnd() - 0.5) * 150;
-      if (Math.hypot(x, z) > 78) continue;
+      const x = (rnd() - 0.5) * 260;
+      const z = (rnd() - 0.5) * 260;
+      if (Math.hypot(x, z) > 140) continue;
       if (distToRoad(x, z) < 2.2) continue;
       p.set(x, terrainY(x, z) + 0.02, z);
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * Math.PI);
@@ -995,6 +1009,269 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   root.add(tuft);
 
   // -------------------------------------------------------------------------
+  // expanded areas: village, quarry, bunker line, radio hill, open field, checkpoint
+  // -------------------------------------------------------------------------
+  // A house with a door gap, a gable roof and crates inside. rot is in radians.
+  function house(cx, cz, rot, w = 8, d = 6.5, h = 3.0, wall = M.wood, roofMat = M.metalDark) {
+    const y0 = terrainY(cx, cz);
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const at = (lx, lz) => [cx + lx * cos + lz * sin, cz - lx * sin + lz * cos];
+    const put = (bw, bh, bd, lx, ly, lz, m, o = {}) => {
+      const [x, z] = at(lx, lz);
+      return box(bw, bh, bd, x, y0 + ly, z, m, { rotY: rot, ...o });
+    };
+    const t = 0.28;
+    const doorW = 1.7;
+    put(w + 0.4, 0.18, d + 0.4, 0, 0.09, 0, M.concrete, { collide: false, tile: 3, shadow: false });
+    const sideW = (w - doorW) / 2;
+    put(sideW, h, t, -(doorW / 2 + sideW / 2), h / 2 + 0.18, d / 2, wall, { tile: 2.2 });
+    put(sideW, h, t, doorW / 2 + sideW / 2, h / 2 + 0.18, d / 2, wall, { tile: 2.2 });
+    put(doorW, h - 2.15, t, 0, h - (h - 2.15) / 2 + 0.18, d / 2, wall, { tile: 2.2 });
+    put(w, h, t, 0, h / 2 + 0.18, -d / 2, wall, { tile: 2.2 });
+    put(t, h, d, -w / 2, h / 2 + 0.18, 0, wall, { tile: 2.2 });
+    put(t, h, d, w / 2, h / 2 + 0.18, 0, wall, { tile: 2.2 });
+    const slope = 0.42;
+    const rl = Math.hypot(w / 2 + 0.6, (w / 2 + 0.6) * Math.tan(slope));
+    for (const sd of [-1, 1]) {
+      const rm = new THREE.Mesh(makeBoxGeo(rl, 0.16, d + 1.1, 2), roofMat);
+      const [x, z] = at(sd * (w / 4 + 0.1), 0);
+      rm.position.set(x, y0 + h + 0.18 + (w / 4) * Math.tan(slope), z);
+      rm.rotation.set(0, rot, -sd * slope);
+      rm.castShadow = true;
+      rm.receiveShadow = true;
+      root.add(rm);
+      targets.push(rm);
+    }
+    put(1.8, 0.08, 1.0, -w / 4, 0.95, -d / 4, M.wood, { tile: 1, collide: false });
+    put(0.1, 0.9, 0.1, -w / 4 - 0.7, 0.45, -d / 4, M.metalDark, { collide: false, shadow: false });
+    put(0.1, 0.9, 0.1, -w / 4 + 0.7, 0.45, -d / 4, M.metalDark, { collide: false, shadow: false });
+    return { x: cx, z: cz, y: y0 };
+  }
+
+  function shippingContainer(cx, cz, rot, len = 6.0) {
+    const y0 = terrainY(cx, cz);
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const g = new THREE.Group();
+    g.position.set(cx, y0, cz);
+    g.rotation.y = rot;
+    root.add(g);
+    const body = box(2.4, 2.6, len, 0, 1.3, 0, M.metalDark, { parent: g, tile: 2.4 });
+    for (let i = 0; i < 6; i++) {
+      const rib = new THREE.Mesh(makeBoxGeo(2.46, 2.5, 0.1, 2), M.metal);
+      rib.position.set(0, 1.3, -len / 2 + 0.4 + i * (len - 0.8) / 5);
+      rib.castShadow = true;
+      g.add(rib);
+    }
+    // world-space collider (the group is rotated)
+    body.updateWorldMatrix(true, true);
+    return { x: cx, z: cz, y: y0, w: 2.4, d: len, rot };
+  }
+
+  function hayBale(x, z, rot = 0) {
+    const y0 = terrainY(x, z);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.25, 10), M.sandbag);
+    m.position.set(x, y0 + 0.6, z);
+    m.rotation.set(0, rot, Math.PI / 2);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    root.add(m);
+    targets.push(m);
+    addCollider(new THREE.Box3(new THREE.Vector3(x - 0.7, y0, z - 0.7), new THREE.Vector3(x + 0.7, y0 + 1.2, z + 0.7)));
+    return m;
+  }
+
+  // --- north village: three houses round a yard, a water tower, low walls ---
+  const villageHouses = [
+    house(10, 68, 0.18, 8.5, 6.5, 3.1, M.wood),
+    house(27, 79, -0.34, 7.5, 6.0, 3.0, M.woodDark),
+    house(14, 88, 1.22, 6.5, 5.5, 2.9, M.wood),
+  ];
+  tower(20, 84);
+  sandbags(18, 64, 5.0, 0.1);
+  sandbags(8, 76, 4.0, 1.5);
+  crate(23, 70, 1.0, 0.3);
+  crate(24.1, 70.6, 0.9, -0.2);
+  barrel(30, 74);
+  fence(4, 60, 4, 92, 4);
+  fence(4, 92, 34, 92, 6);
+
+  // --- quarry: gravel bowl, containers, stacked rock, a ramp between levels ---
+  groundPatch([[66, -18], [74, -10], [78, -4], [82, 4]], 5.0, M.concrete);
+  shippingContainer(74, -12, 0.25, 6.2);
+  shippingContainer(80, -8, -0.6, 6.2);
+  shippingContainer(76.5, -2, 1.35, 6.2);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const rr = 17 + (i % 3) * 2.5;
+    const x = 78 + Math.cos(a) * rr;
+    const z = -6 + Math.sin(a) * rr;
+    const sc = 2.2 + (i % 4) * 0.6;
+    const rock = new THREE.Mesh(rockGeo, M.rockLow);
+    rock.position.set(x, terrainY(x, z) - sc * 0.25, z);
+    rock.scale.set(sc, sc * 0.85, sc * 1.05);
+    rock.rotation.y = a;
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    root.add(rock);
+    targets.push(rock);
+    addCollider(new THREE.Box3(new THREE.Vector3(x - sc, terrainY(x, z) - sc * 0.3, z - sc), new THREE.Vector3(x + sc, terrainY(x, z) + sc * 0.7, z + sc)));
+  }
+  crate(70, -3, 1.1, 0.4);
+  crate(69, -2, 0.9, -0.3);
+  barrel(83, -12);
+  barrel(83.8, -11.2);
+  sandbags(72, -18, 5.5, -0.2);
+
+  // --- bunker line: a concrete emplacement with a firing slit, trench bags ---
+  (function bunker(cx, cz) {
+    const y0 = terrainY(cx, cz);
+    const g = new THREE.Group();
+    root.add(g);
+    const put = (bw, bh, bd, x, y, z, m, o = {}) => box(bw, bh, bd, cx + x, y0 + y, cz + z, m, { ...o, parent: g });
+    put(9.0, 0.2, 6.0, 0, 0.1, 0, M.concrete, { collide: false, tile: 3, shadow: false });
+    put(9.0, 1.5, 0.5, 0, 0.85, 3.0, M.concrete, { tile: 2.4 }); // front wall (low, firing slit above)
+    put(9.0, 0.55, 0.5, 0, 2.35, 3.0, M.concrete, { tile: 2.4 }); // lintel over the slit
+    put(0.5, 2.6, 6.0, -4.25, 1.4, 0, M.concrete, { tile: 2.4 });
+    put(0.5, 2.6, 6.0, 4.25, 1.4, 0, M.concrete, { tile: 2.4 });
+    put(9.0, 2.6, 0.5, 0, 1.4, -3.0, M.concrete, { tile: 2.4 });
+    put(10.0, 0.35, 7.0, 0, 2.8, 0, M.concrete, { collide: false, tile: 3 });
+    sandbags(cx, cz + 6.2, 8.0, 0);
+    sandbags(cx - 7.0, cz + 4.0, 4.5, 1.2);
+    sandbags(cx + 7.0, cz + 4.0, 4.5, -1.2);
+  })(-72, -66);
+  crate(-64, -74, 1.1, 0.2);
+  barrel(-80, -72);
+  barrel(-80.8, -71.2);
+  fence(-58, -56, -88, -56, 8);
+  fence(-88, -56, -88, -80, 6);
+
+  // --- radio hill: lattice mast, equipment shack, fenced compound ---
+  (function radioHill(cx, cz) {
+    const y0 = terrainY(cx, cz);
+    const g = new THREE.Group();
+    root.add(g);
+    const put = (bw, bh, bd, x, y, z, m, o = {}) => box(bw, bh, bd, cx + x, y0 + y, cz + z, m, { ...o, parent: g });
+    const H = 16;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(0.18, H, 0.18, sx * 1.4, H / 2, sz * 1.4, M.metalDark, { collide: false, shadow: false });
+    for (let i = 1; i < 6; i++) {
+      const y = (H / 6) * i;
+      const wdt = 2.8 * (1 - i / 7);
+      put(wdt, 0.1, 0.1, 0, y, 1.4 - i * 0.06, M.metalDark, { collide: false, shadow: false });
+      put(wdt, 0.1, 0.1, 0, y, -1.4 + i * 0.06, M.metalDark, { collide: false, shadow: false });
+    }
+    put(3.2, 0.25, 3.2, 0, 0.12, 0, M.concrete, { collide: false, tile: 3, shadow: false });
+    put(0.16, 3.2, 0.16, 0, H + 1.6, 0, M.metalDark, { collide: false, shadow: false });
+    // shack
+    put(5.0, 2.7, 4.0, 6.5, 1.45, 1.0, M.concrete, { tile: 2.2 });
+    put(5.6, 0.22, 4.6, 6.5, 2.9, 1.0, M.metalDark, { collide: false });
+    put(1.4, 2.0, 0.16, 6.5, 1.1, 3.05, M.woodDark, { collide: false });
+    // guy anchors
+    for (const a of [0.4, 2.5, 4.4]) {
+      const ax = Math.cos(a) * 7;
+      const az = Math.sin(a) * 7;
+      put(0.2, 1.0, 0.2, ax, 0.5, az, M.metalDark, { collide: false, shadow: false });
+    }
+    sandbags(cx + 1, cz - 8, 4.0, 0.2);
+  })(-84, 46);
+  fence(-96, 36, -96, 58, 5);
+  fence(-96, 58, -72, 58, 5);
+
+  // --- open field: hay bales, a low stone wall, long sight lines ---
+  for (const [hx, hz, hr] of [[52, 58, 0.3], [55, 60, 1.1], [58, 57, 0.7], [62, 66, 0.2], [66, 63, 1.4], [48, 66, 0.9]]) hayBale(hx, hz, hr);
+  sandbags(60, 52, 6.0, 0.05);
+  crate(57, 70, 1.0, 0.3);
+  crate(56, 69, 0.9, -0.5);
+  fence(44, 74, 72, 74, 7);
+
+  // --- south checkpoint: barriers, a watch platform, sandbag nest ---
+  (function checkpoint(cx, cz) {
+    const y0 = terrainY(cx, cz);
+    const g = new THREE.Group();
+    root.add(g);
+    const put = (bw, bh, bd, x, y, z, m, o = {}) => box(bw, bh, bd, cx + x, y0 + y, cz + z, m, { ...o, parent: g });
+    put(9.0, 0.16, 9.0, 0, 0.08, 0, M.concrete, { collide: false, tile: 3, shadow: false });
+    // two barriers leaving a gate
+    put(3.2, 0.9, 0.4, -2.6, 0.45, 0, M.metalDark, { tile: 1.5 });
+    put(3.2, 0.9, 0.4, 2.6, 0.45, 0, M.metalDark, { tile: 1.5 });
+    put(0.35, 1.4, 0.35, -0.9, 0.7, 0, M.wood, { tile: 1 });
+    put(0.35, 1.4, 0.35, 0.9, 0.7, 0, M.wood, { tile: 1 });
+    put(2.4, 0.14, 0.14, 0, 1.35, 0, M.metal, { collide: false, shadow: false });
+    // platform on legs
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(0.22, 3.0, 0.22, sx * 3.2 + 5.5, 1.5, sz * 3.2, M.wood, { tile: 1.4 });
+    put(7.0, 0.22, 7.0, 5.5, 3.1, 0, M.woodDark, { tile: 2 });
+    for (const [ox, oz, ww, dd] of [[0, 3.4, 7.0, 0.12], [0, -3.4, 7.0, 0.12], [3.4, 0, 0.12, 7.0]]) {
+      put(ww, 0.9, dd, 5.5 + ox, 3.6, oz, M.wood, { collide: false, shadow: false, tile: 1.4 });
+    }
+    sandbags(cx - 6, cz + 2, 5.0, 0.15);
+    sandbags(cx + 6, cz - 3, 4.0, 1.4);
+  })(0, -70);
+  crate(-4, -76, 1.0, 0.4);
+  barrel(4, -76);
+  fence(-14, -80, -14, -62, 4);
+
+  // -------------------------------------------------------------------------
+  // static batching: fold every non-instanced prop into one mesh per material
+  // per 48 m cell, so a bigger map does not mean hundreds more draw calls
+  // -------------------------------------------------------------------------
+  const batchInfo = (() => {
+    root.updateMatrixWorld(true);
+    const buckets = new Map();
+    const originals = [];
+    const keepTargets = new Set(targets);
+    const tmp = new THREE.Vector3();
+    root.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh) return;
+      if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+      const mat = o.material;
+      if (!mat || Array.isArray(mat)) return;
+      o.getWorldPosition(tmp);
+      const cell = `${Math.floor(tmp.x / 48)},${Math.floor(tmp.z / 48)}`;
+      const ray = keepTargets.has(o) ? 1 : 0;
+      const key = `${cell}|${mat.uuid}|${o.castShadow ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${ray}`;
+      if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, receive: o.receiveShadow, ray: !!ray, geos: [] });
+      const g = o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      for (const name of Object.keys(g.attributes)) {
+        if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+      }
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) {
+        const n = g.attributes.position.count;
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+      }
+      if (g.index === null) {
+        const n = g.attributes.position.count;
+        const idx = new Uint32Array(n);
+        for (let i = 0; i < n; i++) idx[i] = i;
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+      }
+      buckets.get(key).geos.push(g);
+      originals.push(o);
+    });
+    for (const o of originals) if (o.parent) o.parent.remove(o);
+    const merged = [];
+    for (const b of buckets.values()) {
+      if (!b.geos.length) continue;
+      const geo = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos, false);
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, b.mat);
+      mesh.castShadow = b.cast;
+      mesh.receiveShadow = b.receive;
+      mesh.matrixAutoUpdate = false;
+      root.add(mesh);
+      merged.push(mesh);
+      if (b.ray) targets.push(mesh);
+    }
+    for (let i = targets.length - 1; i >= 0; i--) {
+      const t = targets[i];
+      if (t !== terrain && !t.isInstancedMesh && !merged.includes(t)) targets.splice(i, 1);
+    }
+    return { merged: merged.length, removed: originals.length };
+  })();
+
+  // -------------------------------------------------------------------------
   // sky, light, fog
   // -------------------------------------------------------------------------
   if (hdri) {
@@ -1008,7 +1285,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   } else {
     scene.background = new THREE.Color(0x9db6c9);
   }
-  scene.fog = new THREE.FogExp2(0xb6c6d2, 0.0058);
+  scene.fog = new THREE.FogExp2(0xb6c6d2, 0.0045);
 
   const sunDir = new THREE.Vector3(-0.42, 0.72, -0.55).normalize();
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.25);
@@ -1073,6 +1350,6 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     update,
     sun,
     pads,
-    info: { outpost: outpostInfo, warehouse: warehouseInfo, cabin: cabinInfo },
+    info: { outpost: outpostInfo, warehouse: warehouseInfo, cabin: cabinInfo, batched: batchInfo },
   };
 }

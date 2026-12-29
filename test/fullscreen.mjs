@@ -24,9 +24,12 @@ await sleep(900);
 const autoFs = await page.evaluate(() => !!document.fullscreenElement);
 check('fullscreen turns on by itself on the first tap', autoFs === true, `fullscreenElement after the start tap: ${autoFs}`);
 await page.evaluate(() => { const e = document.exitFullscreen || document.webkitExitFullscreen; if (e) e.call(document); });
+let afterExit = true;
+for (let i = 0; i < 16 && afterExit; i++) {
+  await sleep(300);
+  afterExit = await page.evaluate(() => !!document.fullscreenElement);
+}
 await sleep(1500);
-const afterExit = await page.evaluate(() => !!document.fullscreenElement);
-await sleep(1200);
 const stayedOut = await page.evaluate(() => !!document.fullscreenElement);
 check('leaving fullscreen is not overridden', afterExit === false && stayedOut === false, `after exit ${afterExit}, still out after a pause ${stayedOut}`);
 
