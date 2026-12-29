@@ -34,11 +34,16 @@ export class ChunkTerrain {
     this.radius = opts.radius || 4;
     this.maxBuildsPerUpdate = opts.maxBuildsPerUpdate || 3;
 
+    this.propGeo = opts.propGeo || null;
+    this.propMat = opts.propMat || null;
+    this.propDirty = true;
+
     this.group = new THREE.Group();
     this.group.name = 'chunk-terrain';
     scene.add(this.group);
     this.chunks = new Map();
     this.queue = [];
+    this.props = [];
     this.stats = { chunks: 0, tris: 0, pending: 0 };
   }
 
@@ -149,6 +154,91 @@ export class ChunkTerrain {
     return geo;
   }
 
+  // Props come from the chunks, not from one scene: every chunk seeds its own
+  // scatter from its coordinates, and all of it lands in two pooled instanced
+  // meshes so the draw-call cost does not grow with the world.
+  ensureProps() {
+    if (!this.propGeo || !this.propMat || this.props.length) return;
+    const rock = new THREE.InstancedMesh(this.propGeo.rock, this.propMat.rock, 5000);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    rock.count = 0;
+    rock.frustumCulled = false;
+    const bush = new THREE.InstancedMesh(this.propGeo.tuft, this.propMat.tuft, 9000);
+    bush.castShadow = false;
+    bush.receiveShadow = true;
+    bush.count = 0;
+    bush.frustumCulled = false;
+    this.group.add(rock);
+    this.group.add(bush);
+    this.props = [rock, bush];
+    this.rockCap = 5000;
+    this.bushCap = 9000;
+  }
+
+  rebuildProps() {
+    this.ensureProps();
+    if (!this.props.length) return;
+    const rock = this.props[0];
+    const bush = this.props[1];
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const sc = new THREE.Vector3();
+    const pos = new THREE.Vector3();
+    const col = new THREE.Color();
+    const up = new THREE.Vector3(0, 1, 0);
+    let rocks = 0;
+    let bushes = 0;
+    for (const c of this.chunks.values()) {
+      const bx = this.bandAt(c.kx);
+      const bz = this.bandAt(c.kz);
+      let seed = ((c.kx + 512) * 73856093) ^ ((c.kz + 512) * 19349663);
+      const rnd = () => {
+        seed = (seed * 1664525 + 1013904223) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      };
+      const area = ((bx.max - bx.min) * (bz.max - bz.min)) / 15625;
+      const nRocks = Math.round(area * (7 + rnd() * 7));
+      const nBush = Math.round(area * (16 + rnd() * 16));
+      for (let i = 0; i < nRocks && rocks < this.rockCap; i++) {
+        const x = bx.min + rnd() * (bx.max - bx.min);
+        const z = bz.min + rnd() * (bz.max - bz.min);
+        const y = this.heightAt(x, z);
+        const s2 = 0.35 + rnd() * 1.5;
+        pos.set(x, y - s2 * 0.25, z);
+        q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+        sc.set(s2, s2 * (0.6 + rnd() * 0.6), s2 * (0.8 + rnd() * 0.5));
+        m.compose(pos, q, sc);
+        rock.setMatrixAt(rocks, m);
+        col.setHSL(0.09 + rnd() * 0.04, 0.06 + rnd() * 0.08, 0.32 + rnd() * 0.16);
+        rock.setColorAt(rocks, col);
+        rocks++;
+      }
+      for (let i = 0; i < nBush && bushes < this.bushCap; i++) {
+        const x = bx.min + rnd() * (bx.max - bx.min);
+        const z = bz.min + rnd() * (bz.max - bz.min);
+        const y = this.heightAt(x, z);
+        const s2 = 0.7 + rnd() * 1.1;
+        pos.set(x, y + 0.02, z);
+        q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+        sc.set(s2, s2 * (0.8 + rnd() * 0.7), s2);
+        m.compose(pos, q, sc);
+        bush.setMatrixAt(bushes, m);
+        col.setHSL(0.24 + rnd() * 0.05, 0.28 + rnd() * 0.18, 0.28 + rnd() * 0.14);
+        bush.setColorAt(bushes, col);
+        bushes++;
+      }
+    }
+    rock.count = rocks;
+    bush.count = bushes;
+    rock.instanceMatrix.needsUpdate = true;
+    bush.instanceMatrix.needsUpdate = true;
+    if (rock.instanceColor) rock.instanceColor.needsUpdate = true;
+    if (bush.instanceColor) bush.instanceColor.needsUpdate = true;
+    this.stats.rocks = rocks;
+    this.stats.bushes = bushes;
+  }
+
   addChunk(kx, kz, distance) {
     const bx = this.bandAt(kx);
     const bz = this.bandAt(kz);
@@ -166,6 +256,7 @@ export class ChunkTerrain {
     mesh.name = `chunk_${kx}_${kz}`;
     this.group.add(mesh);
     this.chunks.set(`${kx},${kz}`, { mesh, seg, kx, kz });
+    this.propDirty = true;
   }
 
   removeChunk(key) {
@@ -174,6 +265,7 @@ export class ChunkTerrain {
     this.group.remove(c.mesh);
     c.mesh.geometry.dispose();
     this.chunks.delete(key);
+    this.propDirty = true;
   }
 
   update(playerPos) {
@@ -224,6 +316,11 @@ export class ChunkTerrain {
       built++;
     }
     this.stats.pending = missing.length - built;
+
+    if (this.propDirty) {
+      this.propDirty = false;
+      this.rebuildProps();
+    }
 
     let tris = 0;
     for (const c of this.chunks.values()) {

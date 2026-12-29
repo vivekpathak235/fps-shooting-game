@@ -1595,6 +1595,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     terrainHeight: heightAt,
     terrainColorAt,
     terrainMaterial: M.grass,
+    propGeo: { rock: rockGeo, tuft: bladeGeo, pine: pineGeo, trunk: trunkGeo, leaf: leafGeo },
+    propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark },
     detailExtent: DETAIL,
     groundHeightAt,
     colliders,

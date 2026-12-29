@@ -118,6 +118,8 @@ async function main() {
     heightAt: world.terrainHeight,
     colorAt: world.terrainColorAt,
     material: world.terrainMaterial,
+    propGeo: world.propGeo,
+    propMat: world.propMat,
     radius: 4,
     limit: world.bounds - 8,
   });
