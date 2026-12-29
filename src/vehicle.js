@@ -117,7 +117,7 @@ export class Vehicle {
     const head = new THREE.MeshStandardMaterial({
       color: 0xfdf6e3,
       emissive: 0xfff3d0,
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.4,
       roughness: 0.25,
       metalness: 0.1,
     });
@@ -127,7 +127,8 @@ export class Vehicle {
       emissiveIntensity: 0.3,
       roughness: 0.4,
     });
-    this.materials = { paint, trim, rubber, glass, chrome, head, tail };
+    const cabin = mat(0x0b0d0f, { metalness: 0.0, roughness: 1.0 });
+    this.materials = { paint, trim, rubber, glass, chrome, head, tail, cabin };
 
     // every static body part is merged per material, so the whole truck body
     // costs six draw calls instead of forty
@@ -145,49 +146,53 @@ export class Vehicle {
 
     // main tub, bonnet and greenhouse (nose points at -z)
     add('paint', box(1.9, 0.7, 4.5), 0, 1.06, 0);
-    add('paint', box(1.82, 0.32, 1.34), 0, 1.42, -1.58, 0.06);
+    // bonnet slopes down toward the nose and ends in a leading edge
+    add('paint', box(1.8, 0.16, 1.4), 0, 1.50, -1.56, -0.09);
+    add('paint', box(1.84, 0.1, 0.12), 0, 1.40, -2.24);
+    add('paint', box(0.9, 0.06, 1.0), 0, 1.585, -1.56, -0.09); // power bulge
     add('paint', box(1.74, 0.74, 2.4), 0, 1.56, 0.34);
     add('paint', box(1.8, 0.15, 2.5), 0, 1.99, 0.34);
-    add('paint', box(1.9, 0.36, 0.3), 0, 1.24, -2.3);
+    add('paint', box(1.86, 0.46, 0.16), 0, 1.2, -2.2); // nose panel
     // bonnet bulge and fender tops
-    add('paint', box(1.1, 0.1, 1.1), 0, 1.62, -1.6);
-    add('paint', box(0.24, 0.3, 1.5), 0.92, 1.5, -1.5);
-    add('paint', box(0.24, 0.3, 1.5), -0.92, 1.5, -1.5);
+    add('paint', box(0.26, 0.26, 1.44), 0.92, 1.47, -1.52);
+    add('paint', box(0.26, 0.26, 1.44), -0.92, 1.47, -1.52);
     // rear door / tailgate
     add('paint', box(1.86, 1.0, 0.18), 0, 1.4, 2.2);
 
     // black cladding: rocker panels, arch flares, wheel-arch liners
     for (const sx of [-1, 1]) {
-      add('trim', box(0.1, 0.26, 3.5), sx * 0.95, 0.8, 0);
+      add('trim', box(0.07, 0.16, 3.4), sx * 0.95, 0.79, 0);
       add('trim', box(0.16, 0.34, 1.1), sx * 0.97, 1.06, -AXLE);
       add('trim', box(0.16, 0.34, 1.1), sx * 0.97, 1.06, AXLE);
       add('trim', box(0.3, 0.07, 1.9), sx * 0.95, 0.63, 0.05); // side step
       add('trim', box(0.1, 0.24, 1.2), sx * 0.99, 0.72, -AXLE);
       add('trim', box(0.1, 0.24, 1.2), sx * 0.99, 0.72, AXLE);
     }
-    // bumpers and bull bar
-    add('trim', box(1.98, 0.28, 0.26), 0, 0.86, -2.34);
-    add('trim', box(1.98, 0.26, 0.24), 0, 0.86, 2.3);
-    add('trim', box(1.5, 0.1, 0.3), 0, 0.74, -2.44);
+    // front bumper: bar, step, valance and end caps
+    add('trim', box(1.94, 0.24, 0.2), 0, 0.8, -2.34);
+    add('trim', box(1.6, 0.1, 0.26), 0, 0.66, -2.36);
+    add('trim', box(1.72, 0.14, 0.1), 0, 0.55, -2.32);
     for (const sx of [-1, 1]) {
-      add('trim', box(0.09, 0.62, 0.09), sx * 0.56, 1.16, -2.4);
-      add('trim', box(0.09, 0.09, 0.24), sx * 0.56, 1.44, -2.32);
-      // recovery hooks
-      add('chrome', box(0.1, 0.12, 0.2), sx * 0.42, 0.72, -2.46);
+      add('paint', box(0.1, 0.3, 0.24), sx * 0.93, 0.82, -2.3);
+      add('chrome', box(0.1, 0.12, 0.2), sx * 0.42, 0.72, -2.44); // recovery hooks
     }
-    add('trim', box(1.22, 0.09, 0.09), 0, 1.42, -2.4);
+    // rear bumper
+    add('trim', box(1.98, 0.26, 0.24), 0, 0.86, 2.3);
+    add('trim', box(1.5, 0.1, 0.3), 0, 0.74, 2.44);
 
-    // grille and slats
-    add('trim', box(1.42, 0.42, 0.08), 0, 1.32, -2.29);
-    for (let i = -3; i <= 3; i++) add('trim', box(0.07, 0.34, 0.05), i * 0.19, 1.32, -2.34);
-    add('chrome', box(1.44, 0.05, 0.06), 0, 1.54, -2.33);
-    add('chrome', box(1.48, 0.05, 0.06), 0, 1.1, -2.33);
-    add('chrome', box(0.22, 0.14, 0.05), 0, 1.32, -2.36);
+    // grille: dark aperture recessed behind a painted surround, with slats
+    add('trim', box(1.26, 0.34, 0.06), 0, 1.2, -2.24);
+    for (let i = 0; i < 4; i++) add('paint', box(1.18, 0.045, 0.03), 0, 1.08 + i * 0.085, -2.27);
+    add('paint', box(1.38, 0.05, 0.05), 0, 1.4, -2.275);
+    add('paint', box(1.38, 0.05, 0.05), 0, 1.0, -2.275);
+    for (const sx of [-1, 1]) add('paint', box(0.05, 0.45, 0.05), sx * 0.665, 1.2, -2.275);
+    add('chrome', box(0.2, 0.11, 0.04), 0, 1.2, -2.29); // badge
 
     // lights
     for (const sx of [-1, 1]) {
-      add('head', box(0.38, 0.24, 0.07), sx * 0.66, 1.32, -2.31);
-      add('head', box(0.14, 0.1, 0.06), sx * 0.84, 1.02, -2.31);
+      add('trim', box(0.42, 0.28, 0.05), sx * 0.63, 1.2, -2.27);   // bezel
+      add('head', box(0.32, 0.18, 0.02), sx * 0.63, 1.2, -2.3);     // lens
+      add('head', box(0.12, 0.09, 0.02), sx * 0.62, 0.72, -2.44);   // fog lamp
       add('tail', box(0.16, 0.34, 0.04), sx * 0.72, 1.3, 2.29);
       add('tail', box(0.1, 0.1, 0.04), sx * 0.58, 1.04, 2.29);
       // mirrors
@@ -223,15 +228,15 @@ export class Vehicle {
     // flanks reading as one flat slab
     for (const sx of [-1, 1]) {
       for (const dz of [-0.98, 0.06, 1.1]) {
-        add('trim', box(0.02, 0.5, 0.035), sx * 0.955, 1.17, dz);
+        add('trim', box(0.012, 0.5, 0.014), sx * 0.952, 1.17, dz);
       }
-      add('trim', box(0.03, 0.05, 4.1), sx * 0.955, 1.46, 0.05);
+      // bonnet shut line along each wing
+      add('trim', box(0.022, 0.012, 1.34), sx * 0.885, 1.578, -1.56, -0.09);
+      add('trim', box(0.018, 0.035, 4.1), sx * 0.952, 1.46, 0.05);
       add('trim', box(0.06, 0.34, 0.24), sx * 0.9, 0.5, -AXLE - 0.5);
       add('trim', box(0.06, 0.34, 0.24), sx * 0.9, 0.5, AXLE + 0.5);
       // rain gutter along the roof edge
       add('trim', box(0.05, 0.05, 2.36), sx * 0.9, 1.93, 0.34);
-      // headlight bezel
-      add('trim', box(0.46, 0.32, 0.05), sx * 0.66, 1.32, -2.29);
     }
     // tailgate ribs and a rear wiper
     for (let i = 0; i < 3; i++) add('trim', box(1.7, 0.05, 0.05), 0, 1.02 + i * 0.16, 2.31);
@@ -242,15 +247,15 @@ export class Vehicle {
     // stops the body reading as a plain box
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        add('trim', new THREE.TorusGeometry(0.5, 0.09, 8, 16, Math.PI), sx * 0.96, 0.46, sz * AXLE, 0, Math.PI / 2, 0);
+        add('trim', new THREE.TorusGeometry(0.47, 0.06, 8, 16, Math.PI), sx * 0.955, 0.46, sz * AXLE, 0, Math.PI / 2, 0);
       }
     }
     // interior: a dashboard and two seats, visible through the glass
-    add('trim', box(1.66, 0.34, 0.4), 0, 1.34, -0.72);
+    add('cabin', box(1.66, 0.34, 0.4), 0, 1.34, -0.72);
     for (const sx of [-1, 1]) {
-      add('trim', box(0.5, 0.42, 0.5), sx * 0.42, 1.24, -0.16);
-      add('trim', box(0.5, 0.5, 0.14), sx * 0.42, 1.62, 0.1);
-      add('trim', box(0.5, 0.42, 0.5), sx * 0.42, 1.24, 0.86);
+      add('cabin', box(0.5, 0.42, 0.5), sx * 0.42, 1.24, -0.16);
+      add('cabin', box(0.5, 0.5, 0.14), sx * 0.42, 1.62, 0.1);
+      add('cabin', box(0.5, 0.42, 0.5), sx * 0.42, 1.24, 0.86);
     }
     // body crease and rear detail so the flanks are not flat panels
     for (const sx of [-1, 1]) {
@@ -269,7 +274,7 @@ export class Vehicle {
     for (const sx of [-1, 1]) add('trim', box(0.08, 0.16, 0.07), sx * 0.72, 1.3, 2.35);
 
     const body = new THREE.Group();
-    const matFor = { paint, trim, rubber, glass, chrome, head, tail };
+    const matFor = { paint, trim, rubber, glass, chrome, head, tail, cabin };
     for (const [key, list] of buckets) {
       const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
       for (const g of list) if (g !== geo) g.dispose();
