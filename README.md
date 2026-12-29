@@ -19,6 +19,7 @@ All art assets are CC0 (public domain), from Poly Haven (https://polyhaven.com):
 - HDRI: kloofendal_48d_partly_cloudy_puresky
 Terrain, buildings, trees, rocks, the pistol and all audio are generated procedurally in code.
 
-## Phase 1 scope
-Player movement, collision, pistol with recoil/reload/ammo, one explorable map, crosshair + ammo HUD.
-No enemies, no other weapons, no missions.
+## Scope
+Player movement, collision, pistol with recoil/reload and unlimited reserve ammo, one explorable map,
+crosshair + ammo HUD, and enemies that arrive one at a time and speed up as you kill them.
+No other weapons, no missions, no enemy return fire.

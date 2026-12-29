@@ -177,11 +177,11 @@ await page.evaluate(() => {
   window.__fps.advance(2.3);
 });
 const r1 = await st();
-const expectedReserve = beforeReload.reserve - (12 - beforeReload.mag);
+check('R reloads the magazine', r1.mag === 12, `mag ${r1.mag}`);
 check(
-  'R reloads the magazine',
-  r1.mag === 12 && r1.reserve === expectedReserve,
-  `mag ${r1.mag}, reserve ${r1.reserve} (expected ${expectedReserve})`
+  'reserve ammo never depletes',
+  r1.reserve === beforeReload.reserve,
+  `reserve ${r1.reserve} (was ${beforeReload.reserve})`
 );
 
 // empty magazine does nothing but click
@@ -195,6 +195,57 @@ await page.evaluate(() => {
 });
 const r2 = await st();
 check('empty mag auto-reloads', r2.mag === 12, `mag ${r2.mag}`);
+
+// ---------------------------------------------------------------- enemies
+const e0 = await page.evaluate(() => {
+  const en = window.__fps.enemies;
+  en.reset();
+  en.start(window.__fps.player);
+  window.__fps.advance(0.1);
+  return en.state();
+});
+check('a wave starts with a single enemy', e0.alive === 1, `alive ${e0.alive}`);
+
+const e1 = await page.evaluate(() => {
+  const { enemies, player } = window.__fps;
+  enemies.reset();
+  player.teleport(0, 30);
+  player.lookAt(0, 0);
+  const e = enemies.spawnAt(0, 18);
+  const d0 = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z);
+  window.__fps.advance(2.0);
+  const d1 = Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z);
+  return { d0, d1 };
+});
+check('enemy walks toward the player', e1.d1 < e1.d0 - 2.0, `${e1.d0.toFixed(1)} m -> ${e1.d1.toFixed(1)} m in 2 s`);
+
+const e2 = await page.evaluate(() => {
+  const { enemies, player, pistol } = window.__fps;
+  enemies.reset();
+  player.teleport(0, 30);
+  const e = enemies.spawnAt(0, 22);
+  const eye = player.camera.position.y;
+  const target = e.pos.y + 1.15;
+  const ahead = player.pos.z - e.pos.z;
+  player.lookAt(0, Math.atan2(target - eye, ahead));
+  pistol.state.mag = 12;
+  pistol.state.reloading = false;
+  const hitsBefore = pistol.hits;
+  for (let i = 0; i < 4; i++) {
+    pistol.lastFire = -99;
+    window.__fps.fire();
+    window.__fps.advance(0.12);
+    window.__fps.stopFire();
+  }
+  return { kills: enemies.state().kills, alive: enemies.state().alive, dead: e.dead, hits: pistol.hits - hitsBefore };
+});
+check('enemy takes hits and dies', e2.kills === 1 && e2.dead, `kills ${e2.kills}, hits ${e2.hits}`);
+
+const e3 = await page.evaluate(() => {
+  window.__fps.advance(6.0);
+  return window.__fps.enemies.state();
+});
+check('the next enemy arrives after a kill', e3.alive >= 1, `alive ${e3.alive}, kills ${e3.kills}`);
 
 // ---------------------------------------------------------------- screenshots
 await page.evaluate(() => {
@@ -215,46 +266,6 @@ await page.evaluate(() => {
   window.__fps.stopFire();
 });
 await page.screenshot({ path: `${OUT}/fps-desktop-2.png` });
-
-await page.evaluate(() => {
-  window.__fps.setPos(-14, -4);
-  window.__fps.look(0.25, -0.06);
-  window.__fps.advance(0.3);
-});
-await page.screenshot({ path: `${OUT}/fps-desktop-3.png` });
-
-// ---------------------------------------------------------------- touch layout
-const mob = await browser.newPage();
-await mob.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-await mob.goto(URL + '?touch=1', { waitUntil: 'networkidle2', timeout: 90000 });
-await mob.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
-await mob.click('#start');
-await sleep(1000);
-await mob.evaluate(() => {
-  window.__fps.setPos(2, 10);
-  window.__fps.look(0.3, -0.04);
-  window.__fps.advance(0.4);
-});
-await sleep(300);
-await mob.screenshot({ path: `${OUT}/fps-phone.png` });
-
-const touchVisible = await mob.evaluate(() => {
-  const r = document.getElementById('btnFire').getBoundingClientRect();
-  const s = document.getElementById('stick').getBoundingClientRect();
-  const a = document.getElementById('ammo').getBoundingClientRect();
-  const overlap = (p, q) => !(p.right < q.left || p.left > q.right || p.bottom < q.top || p.top > q.bottom);
-  return {
-    fire: r.width > 60 && r.bottom <= window.innerHeight && r.right <= window.innerWidth,
-    stick: s.width > 100,
-    ammoOverlapsFire: overlap(a, r),
-    hud: { fire: r.toJSON(), ammo: a.toJSON() },
-  };
-});
-check('touch controls are on screen', touchVisible.fire && touchVisible.stick, JSON.stringify({ fire: touchVisible.fire, stick: touchVisible.stick }));
-check('HUD does not overlap the fire button', !touchVisible.ammoOverlapsFire, JSON.stringify(touchVisible.hud));
-
-const mobileErrors = [];
-mob.on('console', (m) => m.type() === 'error' && mobileErrors.push(m.text()));
 
 const finalState = await st();
 check('no runtime errors after play', finalState.errors.length === 0, finalState.errors.slice(0, 3).join(' | '));

@@ -54,6 +54,7 @@ export class Pistol {
     this.world = world;
     this.input = input;
     this.hooks = hooks;
+    this.getTargets = hooks.getTargets || (() => world.targets);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.01, 12);
@@ -275,7 +276,6 @@ export class Pistol {
   startReload() {
     if (this.state.reloading) return;
     if (this.state.mag >= MAG_SIZE) return;
-    if (this.state.reserve <= 0) return;
     this.state.reloading = true;
     this.state.reloadT = 0;
     this.magOut = false;
@@ -286,10 +286,8 @@ export class Pistol {
   }
 
   finishReload() {
-    const need = MAG_SIZE - this.state.mag;
-    const take = Math.min(need, this.state.reserve);
-    this.state.mag += take;
-    this.state.reserve -= take;
+    // reserve ammo is unlimited: the magazine always refills in full
+    this.state.mag = MAG_SIZE;
     this.state.reloading = false;
     if (this.hooks.onAmmo) this.hooks.onAmmo(this.state.mag, this.state.reserve);
     if (this.hooks.onReload) this.hooks.onReload(false);
@@ -330,13 +328,15 @@ export class Pistol {
     dir.z += (Math.random() - 0.5) * spread;
     dir.normalize();
     this.raycaster.set(origin, dir);
-    const hits = this.raycaster.intersectObjects(this.world.targets, true);
+    const hits = this.raycaster.intersectObjects(this.getTargets(), true);
     if (hits.length) {
       const hit = hits[0];
       this.hits++;
-      this.spawnImpact(hit.point, hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0), hit.object);
-      audio.impact();
-      if (this.hooks.onHit) this.hooks.onHit(hit);
+      const result = this.hooks.onHit ? this.hooks.onHit(hit) : undefined;
+      if (result !== 'enemy') {
+        this.spawnImpact(hit.point, hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0), hit.object);
+        audio.impact();
+      }
     }
     return true;
   }

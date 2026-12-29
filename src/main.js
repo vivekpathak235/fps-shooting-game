@@ -3,6 +3,7 @@ import { createWorld } from './world.js';
 import { Player } from './player.js';
 import { Pistol, MAG_SIZE, RESERVE } from './weapon.js';
 import { Input } from './input.js';
+import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
 
 const canvas = document.getElementById('game');
@@ -58,6 +59,7 @@ if (input.isTouch) document.body.classList.add('touch');
 let world;
 let player;
 let pistol;
+let enemies;
 let running = false;
 let ready = false;
 
@@ -68,9 +70,9 @@ let hudTimer = 0;
 let hitmarkT = 0;
 let spreadPx = 5;
 
-function updateAmmo(mag, reserve) {
+function updateAmmo(mag) {
   ammoMagEl.textContent = String(mag);
-  ammoResEl.textContent = String(reserve);
+  ammoResEl.textContent = '∞';
   ammoEl.classList.toggle('low', mag <= 3);
 }
 
@@ -78,10 +80,11 @@ function setReloading(on) {
   reloadEl.classList.toggle('on', on);
 }
 
-function onHit() {
+function onHit(hit) {
   hitmarkT = 0.09;
   hitmark.classList.add('on');
   crosshair.classList.add('hit');
+  return enemies && enemies.tryHit(hit) ? 'enemy' : undefined;
 }
 
 async function main() {
@@ -90,7 +93,13 @@ async function main() {
   });
 
   player = new Player(camera, world, input);
-  pistol = new Pistol(world, input, { onAmmo: updateAmmo, onReload: setReloading, onHit });
+  enemies = new Enemies(world, scene, { maxAlive: isMobile ? 5 : 8 });
+  pistol = new Pistol(world, input, {
+    onAmmo: updateAmmo,
+    onReload: setReloading,
+    onHit,
+    getTargets: () => world.targets.concat(enemies.targets),
+  });
   pistol.setEnvironment(scene.environment);
   pistol.setAspect(window.innerWidth / window.innerHeight);
 
@@ -131,6 +140,7 @@ async function main() {
         targets: world.targets.length,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
+        enemies: enemies ? enemies.state() : null,
         errors: errors.slice(),
       };
     },
@@ -160,6 +170,7 @@ async function main() {
       for (let i = 0; i < n; i++) {
         if (player) player.update(step);
         if (pistol) pistol.update(step, player);
+        if (enemies) enemies.update(step, player);
       }
       renderer.clear();
       renderer.render(scene, camera);
@@ -191,6 +202,9 @@ async function main() {
     },
     get world() {
       return world;
+    },
+    get enemies() {
+      return enemies;
     },
   };
 }
@@ -230,6 +244,7 @@ function loop(now) {
   if (running && player) {
     player.update(dt);
     pistol.update(dt, player);
+    enemies.update(dt, player);
     world.update(dt, player.pos);
   }
   updateHud(dt);
@@ -245,6 +260,7 @@ function start() {
   audio.init();
   overlay.classList.add('hide');
   running = true;
+  if (enemies && !enemies.started) enemies.start(player);
   if (!input.isTouch) input.lock();
   setTimeout(() => hintEl.classList.add('hide'), 7000);
 }
