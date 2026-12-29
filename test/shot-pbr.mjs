@@ -1,0 +1,18 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const URL = 'https://vivekpathak235.github.io/fps-shooting-game/';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1280, height: 720 });
+await p.goto(URL, { waitUntil: 'networkidle2', timeout: 60000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 });
+await p.click('#start');
+await sleep(700);
+await p.evaluate(() => { const { player, weapons, enemies } = window.__fps; enemies.reset(); player.teleport(-13, -8); player.lookAt(0.35, -0.05); weapons.switchTo('m416'); window.__fps.advance(0.6); });
+await sleep(250);
+await p.screenshot({ path: '/downloads/fps-pbr-outpost.png' });
+await p.evaluate(() => { const { player } = window.__fps; player.teleport(12, -14); player.lookAt(-0.5, -0.02); window.__fps.advance(0.4); });
+await sleep(250);
+await p.screenshot({ path: '/downloads/fps-pbr-warehouse.png' });
+console.log('done');
+await b.close();

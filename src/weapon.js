@@ -100,9 +100,9 @@ function makeMats(surfaces = {}, plasticMaps = {}) {
     normalMap: plasticNor,
     roughness: 1,
     metalness: 0,
-    envMapIntensity: 0.9,
+    envMapIntensity: 0.55,
   });
-  polymer.normalScale.set(0.4, 0.4);
+  polymer.normalScale.set(0.5, 0.5);
 
   const grip = new THREE.MeshStandardMaterial({
     map: gripTexture('#191a1e', '#2c2f35'),

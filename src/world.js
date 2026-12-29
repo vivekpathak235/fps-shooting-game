@@ -163,7 +163,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     const rctx = roughCanvas.getContext('2d');
     const rimg = rctx.createImageData(size, size);
     for (let i = 0; i < size * size; i++) {
-      const v = Math.round((0.52 + (heights[i] - 0.5) * 0.16) * 255);
+      const v = Math.round((0.68 + (heights[i] - 0.5) * 0.18) * 255);
       rimg.data[i * 4] = 255;
       rimg.data[i * 4 + 1] = v;
       rimg.data[i * 4 + 2] = 0;
