@@ -189,7 +189,8 @@ export class ChunkTerrain {
     const up = new THREE.Vector3(0, 1, 0);
     let rocks = 0;
     let bushes = 0;
-    for (const c of this.chunks.values()) {
+    const order = [...this.chunks.values()].sort((a, b) => a.d - b.d);
+    for (const c of order) {
       const bx = this.bandAt(c.kx);
       const bz = this.bandAt(c.kz);
       let seed = ((c.kx + 512) * 73856093) ^ ((c.kz + 512) * 19349663);
@@ -198,19 +199,23 @@ export class ChunkTerrain {
         return seed / 0x7fffffff;
       };
       const area = ((bx.max - bx.min) * (bz.max - bz.min)) / 15625;
-      const nRocks = Math.round(area * (7 + rnd() * 7));
-      const nBush = Math.round(area * (16 + rnd() * 16));
+      // dense close in, thinner toward the horizon, so the pooled caps always
+      // fill with the ground the player is actually standing on
+      const cd = Math.hypot((bx.min + bx.max) / 2 - (this._cx || 0), (bz.min + bz.max) / 2 - (this._cz || 0));
+      const f = Math.max(0.06, 1.6 - cd / 260);
+      const nRocks = Math.round(area * f * (120 + rnd() * 80));
+      const nBush = Math.round(area * f * (320 + rnd() * 220));
       for (let i = 0; i < nRocks && rocks < this.rockCap; i++) {
         const x = bx.min + rnd() * (bx.max - bx.min);
         const z = bz.min + rnd() * (bz.max - bz.min);
         const y = this.heightAt(x, z);
-        const s2 = 0.35 + rnd() * 1.5;
-        pos.set(x, y - s2 * 0.25, z);
+        const s2 = 0.45 + rnd() * rnd() * 1.7;
+        pos.set(x, y - s2 * 0.34, z);
         q.setFromAxisAngle(up, rnd() * Math.PI * 2);
         sc.set(s2, s2 * (0.6 + rnd() * 0.6), s2 * (0.8 + rnd() * 0.5));
         m.compose(pos, q, sc);
         rock.setMatrixAt(rocks, m);
-        col.setHSL(0.09 + rnd() * 0.04, 0.06 + rnd() * 0.08, 0.32 + rnd() * 0.16);
+        col.setHSL(0.08 + rnd() * 0.05, 0.05 + rnd() * 0.1, 0.2 + rnd() * 0.14);
         rock.setColorAt(rocks, col);
         rocks++;
       }
@@ -218,13 +223,13 @@ export class ChunkTerrain {
         const x = bx.min + rnd() * (bx.max - bx.min);
         const z = bz.min + rnd() * (bz.max - bz.min);
         const y = this.heightAt(x, z);
-        const s2 = 0.7 + rnd() * 1.1;
+        const s2 = 1.2 + rnd() * 1.4;
         pos.set(x, y + 0.02, z);
         q.setFromAxisAngle(up, rnd() * Math.PI * 2);
-        sc.set(s2, s2 * (0.8 + rnd() * 0.7), s2);
+        sc.set(s2 * (1.2 + rnd() * 0.5), s2 * (0.45 + rnd() * 0.3), s2 * (1.2 + rnd() * 0.5));
         m.compose(pos, q, sc);
         bush.setMatrixAt(bushes, m);
-        col.setHSL(0.24 + rnd() * 0.05, 0.28 + rnd() * 0.18, 0.28 + rnd() * 0.14);
+        col.setHSL(0.23 + rnd() * 0.06, 0.3 + rnd() * 0.2, 0.2 + rnd() * 0.16);
         bush.setColorAt(bushes, col);
         bushes++;
       }
@@ -317,6 +322,7 @@ export class ChunkTerrain {
     }
     this.stats.pending = missing.length - built;
 
+    this._cx = cx; this._cz = cz;
     if (this.propDirty) {
       this.propDirty = false;
       this.rebuildProps();
