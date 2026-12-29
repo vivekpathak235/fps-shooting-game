@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
 // Streamed terrain for the open world.
 //
 // The hand-built map keeps its own detailed 400 m terrain. Everything outside
@@ -36,6 +38,7 @@ export class ChunkTerrain {
 
     this.propGeo = opts.propGeo || null;
     this.propMat = opts.propMat || null;
+    this.treeDensity = opts.treeDensity || null;
     this.propDirty = true;
 
     this.group = new THREE.Group();
@@ -59,6 +62,40 @@ export class ChunkTerrain {
     return v < 0 ? 0 : this.bands.length - 1;
   }
 
+  // Height of the drawn surface at a point. The mesh is a coarse grid, so on
+  // a steep slope it sits well below the analytic height; props placed with
+  // the analytic value floated in mid-air. This reproduces the same grid and
+  // the same diagonal split the index buffer uses.
+  surfaceAt(x, z) {
+    const kx = this.indexFor(x);
+    const kz = this.indexFor(z);
+    const bx = this.bandAt(kx);
+    const bz = this.bandAt(kz);
+    const seg = this.segFor(kx, kz);
+    const stepX = (bx.max - bx.min) / seg;
+    const stepZ = (bz.max - bz.min) / seg;
+    const i = Math.max(0, Math.min(seg - 1, Math.floor((x - bx.min) / stepX)));
+    const j = Math.max(0, Math.min(seg - 1, Math.floor((z - bz.min) / stepZ)));
+    const x0 = bx.min + i * stepX;
+    const z0 = bz.min + j * stepZ;
+    const h00 = this.heightAt(x0, z0);
+    const h10 = this.heightAt(x0 + stepX, z0);
+    const h01 = this.heightAt(x0, z0 + stepZ);
+    const h11 = this.heightAt(x0 + stepX, z0 + stepZ);
+    const tx = (x - x0) / stepX;
+    const tz = (z - z0) / stepZ;
+    if (tx + tz <= 1) return h00 + (h10 - h00) * tx + (h01 - h00) * tz;
+    return h11 + (h01 - h11) * (1 - tx) + (h10 - h11) * (1 - tz);
+  }
+
+  // Ground clutter is only worth drawing while it reads as an object: past a
+  // couple of hundred metres a rock is a dark speck on hazy ground, so it
+  // shrinks with distance and disappears before it turns into noise.
+  nearFactor(x, z) {
+    const d = Math.hypot(x - (this._cx || 0), z - (this._cz || 0));
+    return clamp01((320 - d) / 150);
+  }
+
   // one resolution per band, so a chunk is only ever rebuilt when the band
   // changes; distance LOD comes in the performance pass
   segFor(kx, kz) {
@@ -66,7 +103,7 @@ export class ChunkTerrain {
     const bz = this.bandAt(kz);
     const w = bx.max - bx.min;
     const d = bz.max - bz.min;
-    return Math.max(4, Math.min(12, Math.round(Math.max(w, d) / 15)));
+    return Math.max(4, Math.min(16, Math.round(Math.max(w, d) / 12)));
   }
 
   buildGeometry(x0, z0, w, d, seg) {
@@ -169,11 +206,26 @@ export class ChunkTerrain {
     bush.receiveShadow = true;
     bush.count = 0;
     bush.frustumCulled = false;
+    // conifers for the far world: trunk and foliage share one matrix per
+    // tree, so a forest costs two draw calls no matter how many trees it has
+    const pine = new THREE.InstancedMesh(this.propGeo.pine, this.propMat.pine, 2600);
+    pine.castShadow = true;
+    pine.receiveShadow = false;
+    pine.count = 0;
+    pine.frustumCulled = false;
+    const trunk = new THREE.InstancedMesh(this.propGeo.trunk, this.propMat.bark, 2600);
+    trunk.castShadow = true;
+    trunk.receiveShadow = false;
+    trunk.count = 0;
+    trunk.frustumCulled = false;
     this.group.add(rock);
     this.group.add(bush);
-    this.props = [rock, bush];
+    this.group.add(pine);
+    this.group.add(trunk);
+    this.props = [rock, bush, pine, trunk];
     this.rockCap = 5000;
     this.bushCap = 9000;
+    this.treeCap = 2600;
   }
 
   rebuildProps() {
@@ -181,6 +233,8 @@ export class ChunkTerrain {
     if (!this.props.length) return;
     const rock = this.props[0];
     const bush = this.props[1];
+    const pine = this.props[2];
+    const trunk = this.props[3];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const sc = new THREE.Vector3();
@@ -189,6 +243,7 @@ export class ChunkTerrain {
     const up = new THREE.Vector3(0, 1, 0);
     let rocks = 0;
     let bushes = 0;
+    let trees = 0;
     const order = [...this.chunks.values()].sort((a, b) => a.d - b.d);
     for (const c of order) {
       const bx = this.bandAt(c.kx);
@@ -202,34 +257,38 @@ export class ChunkTerrain {
       // dense close in, thinner toward the horizon, so the pooled caps always
       // fill with the ground the player is actually standing on
       const cd = Math.hypot((bx.min + bx.max) / 2 - (this._cx || 0), (bz.min + bz.max) / 2 - (this._cz || 0));
-      const f = Math.max(0.06, 1.6 - cd / 260);
+      const f = Math.max(0, 1.5 - cd / 220);
       const nRocks = Math.round(area * f * (120 + rnd() * 80));
       const nBush = Math.round(area * f * (320 + rnd() * 220));
       for (let i = 0; i < nRocks && rocks < this.rockCap; i++) {
         const x = bx.min + rnd() * (bx.max - bx.min);
         const z = bz.min + rnd() * (bz.max - bz.min);
-        const y = this.heightAt(x, z);
-        const s2 = 0.45 + rnd() * rnd() * 1.7;
+        const near = this.nearFactor(x, z);
+        if (near <= 0) continue;
+        const y = this.surfaceAt(x, z);
+        const s2 = (0.75 + rnd() * rnd() * 1.7) * (0.45 + 0.55 * near);
         pos.set(x, y - s2 * 0.34, z);
         q.setFromAxisAngle(up, rnd() * Math.PI * 2);
         sc.set(s2, s2 * (0.6 + rnd() * 0.6), s2 * (0.8 + rnd() * 0.5));
         m.compose(pos, q, sc);
         rock.setMatrixAt(rocks, m);
-        col.setHSL(0.08 + rnd() * 0.05, 0.05 + rnd() * 0.1, 0.2 + rnd() * 0.14);
+        col.setHSL(0.08 + rnd() * 0.05, 0.05 + rnd() * 0.1, 0.34 + rnd() * 0.16);
         rock.setColorAt(rocks, col);
         rocks++;
       }
       for (let i = 0; i < nBush && bushes < this.bushCap; i++) {
         const x = bx.min + rnd() * (bx.max - bx.min);
         const z = bz.min + rnd() * (bz.max - bz.min);
-        const y = this.heightAt(x, z);
-        const s2 = 1.2 + rnd() * 1.4;
+        const near = this.nearFactor(x, z);
+        if (near <= 0) continue;
+        const y = this.surfaceAt(x, z);
+        const s2 = (1.2 + rnd() * 1.4) * (0.45 + 0.55 * near);
         pos.set(x, y + 0.02, z);
         q.setFromAxisAngle(up, rnd() * Math.PI * 2);
         sc.set(s2 * (1.2 + rnd() * 0.5), s2 * (0.45 + rnd() * 0.3), s2 * (1.2 + rnd() * 0.5));
         m.compose(pos, q, sc);
         bush.setMatrixAt(bushes, m);
-        col.setHSL(0.23 + rnd() * 0.06, 0.3 + rnd() * 0.2, 0.2 + rnd() * 0.16);
+        col.setHSL(0.23 + rnd() * 0.06, 0.3 + rnd() * 0.2, 0.28 + rnd() * 0.16);
         bush.setColorAt(bushes, col);
         bushes++;
       }
@@ -240,8 +299,55 @@ export class ChunkTerrain {
     bush.instanceMatrix.needsUpdate = true;
     if (rock.instanceColor) rock.instanceColor.needsUpdate = true;
     if (bush.instanceColor) bush.instanceColor.needsUpdate = true;
+
+    // trees, second pass so they are not competing with the ground scatter
+    if (this.treeDensity && this.props[2]) {
+      for (const c of order) {
+        if (trees >= this.treeCap) break;
+        const bx = this.bandAt(c.kx);
+        const bz = this.bandAt(c.kz);
+        const cx = (bx.min + bx.max) / 2;
+        const cz = (bz.min + bz.max) / 2;
+        const cd = Math.hypot(cx - (this._cx || 0), cz - (this._cz || 0));
+        if (cd > 340) continue; // beyond the fog, a forest is not worth a matrix
+        let seed = ((c.kx + 91) * 83492791) ^ ((c.kz + 173) * 2971215073);
+        const rnd = () => {
+          seed = (seed * 1664525 + 1013904223) & 0x7fffffff;
+          return seed / 0x7fffffff;
+        };
+        const area = ((bx.max - bx.min) * (bz.max - bz.min)) / 15625;
+        const f = Math.max(0.15, 1.5 - cd / 300);
+        const n = Math.round(area * f * 90);
+        for (let i = 0; i < n && trees < this.treeCap; i++) {
+          const x = bx.min + rnd() * (bx.max - bx.min);
+          const z = bz.min + rnd() * (bz.max - bz.min);
+          const y = this.surfaceAt(x, z);
+          const dx = this.surfaceAt(x + 2, z) - this.surfaceAt(x - 2, z);
+          const dz = this.surfaceAt(x, z + 2) - this.surfaceAt(x, z - 2);
+          const slope = Math.hypot(dx, dz) / 4;
+          const d = this.treeDensity(x, z, y, slope);
+          if (rnd() > d) continue;
+          const s2 = 0.75 + rnd() * 0.85;
+          pos.set(x, y - 0.15, z);
+          q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+          sc.set(s2 * (0.85 + rnd() * 0.3), s2, s2 * (0.85 + rnd() * 0.3));
+          m.compose(pos, q, sc);
+          pine.setMatrixAt(trees, m);
+          trunk.setMatrixAt(trees, m);
+          col.setHSL(0.27 + rnd() * 0.05, 0.28 + rnd() * 0.18, 0.17 + rnd() * 0.1);
+          pine.setColorAt(trees, col);
+          trees++;
+        }
+      }
+      pine.count = trees;
+      trunk.count = trees;
+      pine.instanceMatrix.needsUpdate = true;
+      trunk.instanceMatrix.needsUpdate = true;
+      if (pine.instanceColor) pine.instanceColor.needsUpdate = true;
+    }
     this.stats.rocks = rocks;
     this.stats.bushes = bushes;
+    this.stats.trees = trees;
   }
 
   addChunk(kx, kz, distance) {

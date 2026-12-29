@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { clamp, lerp, smoothstep, makeNoise2D, fbm, mulberry32 } from './utils.js';
+import { reliefAt, tintAt, treeDensityAt } from './regions.js';
 
 const BASE = import.meta.env.BASE_URL || './';
 const MAP = 400;
 const SEG = 240;
 const HALF = MAP / 2;
-const BOUND = 2000; // playable half-extent: the invisible wall sits just outside it
+const BOUND = 2600; // playable half-extent: the invisible wall sits just outside it
 const DETAIL = 200; // half-extent of the hand-built detailed map
 
 // ---------------------------------------------------------------------------
@@ -344,6 +345,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     h += fbm(noiseB, x * 0.05, z * 0.05, 3) * 1.15;
     const r = Math.hypot(x * 0.85, z * 0.95);
     h += smoothstep(138, 205, r) * 34;
+    // mountains, ridges and valleys: zero inside the built map, full strength
+    // past the ring around it
+    h += reliefAt(x, z);
     return h;
   }
 
@@ -400,7 +404,14 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     const n2 = fbm(noise, x * 0.02 + 3.1, z * 0.02 + 8.4, 3);
     const shade = clamp(0.92 + n * 0.14, 0.72, 1.08);
     const dry = clamp(0.5 + n2 * 0.9, 0, 1) * 0.2;
-    return [shade * (0.82 + dry * 0.55), shade * (0.97 + dry * 0.12), shade * (0.78 - dry * 0.02)];
+    const base = [shade * (0.82 + dry * 0.55), shade * (0.97 + dry * 0.12), shade * (0.78 - dry * 0.02)];
+    // region tint, and bare rock on the steep and the high ground
+    const h = heightAt(x, z);
+    const dx = heightAt(x + 2, z) - heightAt(x - 2, z);
+    const dz = heightAt(x, z + 2) - heightAt(x, z - 2);
+    const slope = Math.hypot(dx, dz) / 4;
+    const t = tintAt(x, z, h, slope);
+    return [base[0] * t[0], base[1] * t[1], base[2] * t[2]];
   }
 
   const pos = [];
@@ -1594,6 +1605,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     terrainY,
     terrainHeight: heightAt,
     terrainColorAt,
+    treeDensityAt,
     terrainMaterial: M.grass,
     propGeo: { rock: rockGeo, tuft: bladeGeo, pine: pineGeo, trunk: trunkGeo, leaf: leafGeo },
     propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark },

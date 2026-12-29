@@ -119,6 +119,7 @@ async function main() {
   chunks = new ChunkTerrain(scene, {
     heightAt: world.terrainHeight,
     colorAt: world.terrainColorAt,
+    treeDensity: world.treeDensityAt,
     material: world.terrainMaterial,
     propGeo: world.propGeo,
     propMat: world.propMat,
