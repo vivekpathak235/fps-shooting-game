@@ -178,6 +178,10 @@ async function main() {
     look(yaw, pitch) {
       player.lookAt(yaw, pitch);
     },
+    lookPixels(dx, dy) {
+      input.lookX += dx;
+      input.lookY += dy;
+    },
     key(code, down) {
       if (down) input.keys.add(code);
       else input.keys.delete(code);
@@ -361,12 +365,14 @@ function loop(now) {
   updateHud(dt);
 
   if (post) {
-    // motion blur: fast movement and fast turns smear the frame a little
+    // Motion blur is only for a hard flick of the view. Walking, strafing and
+    // ordinary turning produce nothing at all: the threshold sits well above a
+    // normal look speed and the strength is capped low.
     if (player) {
       const lv = player.lastLook || { x: 0, y: 0 };
-      const speed = player.horizontalSpeed || 0;
       const lookMag = Math.hypot(lv.x || 0, lv.y || 0);
-      post.setMotion(Math.min(0.9, speed * 0.075 + lookMag * 0.03), lv.x || 0, lv.y || 0.001);
+      const flick = Math.max(0, (lookMag - 95) / 110);
+      post.setMotion(Math.min(0.3, flick * 0.3), lv.x || 0, lv.y || 0.001);
     }
     post.render(scene, camera, weapons.scene, weapons.camera, dt);
   } else {
