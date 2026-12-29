@@ -360,7 +360,10 @@ export class ChunkTerrain {
     const z0 = bz.min;
     const geo = this.buildGeometry(x0, z0, w, d, seg);
     const mesh = new THREE.Mesh(geo, this.material);
-    mesh.receiveShadow = true;
+    // the streamed ground always sits outside the sun's shadow frustum, so
+    // sampling the shadow map there only produced black speckle on the far
+    // hillsides; the near map keeps its shadows
+    mesh.receiveShadow = false;
     mesh.castShadow = false;
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
