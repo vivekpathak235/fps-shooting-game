@@ -140,7 +140,7 @@ await page.evaluate(() => {
   window.__fps.pistol.decals.length = 0;
   window.__fps.pistol.hits = 0;
   window.__fps.pistol.shots = 0;
-  window.__fps.pistol.lastFire = -99;
+  window.__fps.pistol.cooldown = 0;
   window.__fps.fire();
   window.__fps.advance(0.15);
   window.__fps.stopFire();
@@ -161,7 +161,7 @@ check(
 // fire rate + ammo
 await page.evaluate(() => {
   for (let i = 0; i < 5; i++) {
-    window.__fps.pistol.lastFire = -99;
+    window.__fps.pistol.cooldown = 0;
     window.__fps.fire();
     window.__fps.advance(0.2);
     window.__fps.stopFire();
@@ -187,7 +187,7 @@ check(
 // empty magazine does nothing but click
 await page.evaluate(() => {
   window.__fps.pistol.state.mag = 0;
-  window.__fps.pistol.lastFire = -99;
+  window.__fps.pistol.cooldown = 0;
   window.__fps.fire();
   window.__fps.advance(0.1);
   window.__fps.stopFire();
@@ -232,7 +232,7 @@ const e2 = await page.evaluate(() => {
   pistol.state.reloading = false;
   const hitsBefore = pistol.hits;
   for (let i = 0; i < 4; i++) {
-    pistol.lastFire = -99;
+    pistol.cooldown = 0;
     window.__fps.fire();
     window.__fps.advance(0.12);
     window.__fps.stopFire();
@@ -260,7 +260,7 @@ await page.evaluate(() => {
   window.__fps.setPos(-6, -2);
   window.__fps.look(0.9, -0.02);
   window.__fps.advance(0.3);
-  window.__fps.pistol.lastFire = -99;
+  window.__fps.pistol.cooldown = 0;
   window.__fps.fire();
   window.__fps.advance(0.03);
   window.__fps.stopFire();

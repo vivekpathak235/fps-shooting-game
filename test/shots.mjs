@@ -55,7 +55,7 @@ if (MODE === 'desk') {
     window.__fps.setPos(-10, 2);
     window.__fps.look(0.55, -0.02);
     window.__fps.advance(0.05);
-    window.__fps.pistol.lastFire = -99;
+    window.__fps.pistol.cooldown = 0;
     window.__fps.fire();
     window.__fps.advance(0.02);
     window.__fps.stopFire();

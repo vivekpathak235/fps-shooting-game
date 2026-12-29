@@ -21,7 +21,36 @@ export class Input {
     this._lookPointer = null;
     this._stickPointer = null;
     this._stickCenter = { x: 0, y: 0 };
+    this._firePointer = null;
+    this._fireLast = { x: 0, y: 0 };
+    this.fireHeld = false;
+    this.fireDragDistance = 0;
+    this.LOOK_BASE = 1.35; // pixels -> camera movement
+    this.sensitivity = { look: 1 }; // tunable multiplier, see setSensitivity()
+    try {
+      const saved = parseFloat(localStorage.getItem('fps.lookSensitivity'));
+      if (Number.isFinite(saved) && saved > 0) this.sensitivity.look = clamp(saved, 0.2, 3);
+    } catch (_) {}
     this._bind();
+  }
+
+  _addLook(dx, dy) {
+    const s = this.LOOK_BASE * this.sensitivity.look;
+    this.lookX += dx * s;
+    this.lookY += dy * s;
+  }
+
+  setSensitivity(value) {
+    const v = clamp(Number(value) || 1, 0.2, 3);
+    this.sensitivity.look = v;
+    try {
+      localStorage.setItem('fps.lookSensitivity', String(v));
+    } catch (_) {}
+    return v;
+  }
+
+  getSensitivity() {
+    return this.sensitivity.look;
   }
 
   _bind() {
@@ -59,6 +88,7 @@ export class Input {
     c.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return;
       if (this._lookPointer !== null) return;
+      if (e.pointerId === this._firePointer) return; // the trigger finger owns its own drag
       this._lookPointer = e.pointerId;
       this._lastLook = { x: e.clientX, y: e.clientY };
       c.setPointerCapture?.(e.pointerId);
@@ -68,8 +98,7 @@ export class Input {
       const dx = e.clientX - this._lastLook.x;
       const dy = e.clientY - this._lastLook.y;
       this._lastLook = { x: e.clientX, y: e.clientY };
-      this.lookX += dx * 1.35;
-      this.lookY += dy * 1.35;
+      this._addLook(dx, dy);
     });
     const endLook = (e) => {
       if (e.pointerId === this._lookPointer) this._lookPointer = null;
@@ -118,21 +147,53 @@ export class Input {
     }
 
     // ---- touch buttons ----
+    // FIRE is hold-to-shoot and drag-to-aim at the same time, like BGMI / Free Fire.
+    // The finger that presses it is tracked by id on window, so it keeps aiming
+    // after it leaves the button and is never treated as a second look drag.
     const fire = document.getElementById('btnFire');
     if (fire) {
       fire.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        if (this._firePointer !== null) return;
+        this._firePointer = e.pointerId;
+        this._fireLast = { x: e.clientX, y: e.clientY };
         this.firing = true;
+        this.fireHeld = true;
+        this.fireDragDistance = 0;
         fire.classList.add('on');
+        try {
+          fire.setPointerCapture(e.pointerId);
+        } catch (_) {}
       });
-      const stop = () => {
-        this.firing = false;
-        fire.classList.remove('on');
-      };
-      fire.addEventListener('pointerup', stop);
-      fire.addEventListener('pointercancel', stop);
-      fire.addEventListener('pointerleave', stop);
     }
+    addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerId !== this._firePointer) return;
+        const dx = e.clientX - this._fireLast.x;
+        const dy = e.clientY - this._fireLast.y;
+        this._fireLast = { x: e.clientX, y: e.clientY };
+        this.fireDragDistance += Math.hypot(dx, dy);
+        this._addLook(dx, dy);
+        this.firing = true; // dragging never interrupts the burst
+      },
+      { passive: false }
+    );
+    const endFire = (e) => {
+      if (e.pointerId !== this._firePointer) return;
+      this._firePointer = null;
+      this.firing = false;
+      this.fireHeld = false;
+      if (fire) fire.classList.remove('on');
+    };
+    addEventListener('pointerup', endFire);
+    addEventListener('pointercancel', endFire);
+    addEventListener('blur', () => {
+      this._firePointer = null;
+      this.firing = false;
+      this.fireHeld = false;
+      if (fire) fire.classList.remove('on');
+    });
     const reload = document.getElementById('btnReload');
     if (reload) reload.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -143,6 +204,19 @@ export class Input {
       e.preventDefault();
       this.jumpQueued = true;
     });
+
+    // stop pull-to-refresh, pinch zoom and iOS double-tap zoom while playing
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+    }
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length > 1) e.preventDefault();
+      },
+      { passive: false }
+    );
+    document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   }
 
   lock() {

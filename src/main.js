@@ -165,6 +165,24 @@ async function main() {
     reload() {
       pistol.startReload();
     },
+    simulate(seconds, step = 1 / 60) {
+      const n = Math.max(1, Math.round(seconds / step));
+      for (let i = 0; i < n; i++) {
+        if (player) player.update(step);
+        if (pistol) pistol.update(step, player);
+        if (enemies) enemies.update(step, player);
+      }
+      return {
+        shots: pistol ? pistol.shots : 0,
+        mag: pistol ? pistol.state.mag : 0,
+        pos: player ? player.pos.toArray() : null,
+        yaw: player ? player.yaw : 0,
+        pitch: player ? player.pitch : 0,
+        firing: input.firing,
+        firePointer: input._firePointer,
+        lookPointer: input._lookPointer,
+      };
+    },
     advance(seconds, step = 1 / 60) {
       const n = Math.max(1, Math.round(seconds / step));
       for (let i = 0; i < n; i++) {
@@ -205,6 +223,15 @@ async function main() {
     },
     get enemies() {
       return enemies;
+    },
+    get input() {
+      return input;
+    },
+    setSensitivity(v) {
+      return input.setSensitivity(v);
+    },
+    getSensitivity() {
+      return input.getSensitivity();
     },
   };
 }

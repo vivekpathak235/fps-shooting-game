@@ -19,7 +19,7 @@ const res = await page.evaluate(() => {
   window.__fps.key('KeyW', true);
   window.__fps.advance(0.5);
   window.__fps.key('KeyW', false);
-  window.__fps.pistol.lastFire = -99;
+  window.__fps.pistol.cooldown = 0;
   window.__fps.fire();
   window.__fps.advance(0.05);
   window.__fps.stopFire();

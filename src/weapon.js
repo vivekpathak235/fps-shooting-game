@@ -62,6 +62,7 @@ export class Pistol {
 
     this.state = { mag: MAG_SIZE, reserve: RESERVE, reloading: false, reloadT: 0 };
     this.lastFire = -99;
+    this.cooldown = 0;
     this.recoil = 0;
     this.flashT = 0;
     this.shots = 0;
@@ -294,16 +295,16 @@ export class Pistol {
   }
 
   fire(camera) {
-    const now = performance.now() / 1000;
     if (this.state.reloading) return false;
-    if (now - this.lastFire < FIRE_INTERVAL) return false;
+    if (this.cooldown > 0) return false;
     if (this.state.mag <= 0) {
-      this.lastFire = now;
+      this.cooldown = 0.3;
       audio.empty();
       this.autoReloadT = 0.25;
       return false;
     }
-    this.lastFire = now;
+    this.cooldown = FIRE_INTERVAL;
+    this.lastFire = performance.now() / 1000;
     this.state.mag--;
     this.shots++;
     if (this.hooks.onAmmo) this.hooks.onAmmo(this.state.mag, this.state.reserve);
@@ -380,6 +381,9 @@ export class Pistol {
   }
 
   update(dt, player) {
+    // frame-rate independent fire rate
+    if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
+
     // ----- reload timeline -----
     if (this.state.reloading) {
       this.state.reloadT += dt;
