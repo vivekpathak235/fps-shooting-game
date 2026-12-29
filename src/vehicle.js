@@ -116,8 +116,8 @@ export class Vehicle {
     const chrome = mat(0xb9bec4, { metalness: 1.0, roughness: 0.26 });
     const head = new THREE.MeshStandardMaterial({
       color: 0xfdf6e3,
-      emissive: 0xfff3d0,
-      emissiveIntensity: 0.4,
+      emissive: 0xffeeb8,
+      emissiveIntensity: 0.22,
       roughness: 0.25,
       metalness: 0.1,
     });
@@ -148,11 +148,15 @@ export class Vehicle {
     add('paint', box(1.9, 0.7, 4.5), 0, 1.06, 0);
     // bonnet slopes down toward the nose and ends in a leading edge
     add('paint', box(1.8, 0.16, 1.4), 0, 1.50, -1.56, -0.09);
-    add('paint', box(1.84, 0.1, 0.12), 0, 1.40, -2.24);
+    add('trim', box(1.8, 0.014, 0.03), 0, 1.452, -2.16); // bonnet front shut line
     add('paint', box(0.9, 0.06, 1.0), 0, 1.585, -1.56, -0.09); // power bulge
     add('paint', box(1.74, 0.74, 2.4), 0, 1.56, 0.34);
     add('paint', box(1.8, 0.15, 2.5), 0, 1.99, 0.34);
-    add('paint', box(1.86, 0.46, 0.16), 0, 1.2, -2.2); // nose panel
+    // nose built around a real grille opening: corner blocks and rails, so the
+    // grille is a recess rather than a detail painted onto a flat panel
+    for (const sx of [-1, 1]) add('paint', box(0.34, 0.5, 0.18), sx * 0.78, 1.2, -2.21);
+    add('paint', box(1.24, 0.08, 0.18), 0, 1.42, -2.21);
+    add('paint', box(1.24, 0.12, 0.18), 0, 0.99, -2.21);
     // bonnet bulge and fender tops
     add('paint', box(0.26, 0.26, 1.44), 0.92, 1.47, -1.52);
     add('paint', box(0.26, 0.26, 1.44), -0.92, 1.47, -1.52);
@@ -180,19 +184,16 @@ export class Vehicle {
     add('trim', box(1.98, 0.26, 0.24), 0, 0.86, 2.3);
     add('trim', box(1.5, 0.1, 0.3), 0, 0.74, 2.44);
 
-    // grille: dark aperture recessed behind a painted surround, with slats
-    add('trim', box(1.26, 0.34, 0.06), 0, 1.2, -2.24);
-    for (let i = 0; i < 4; i++) add('paint', box(1.18, 0.045, 0.03), 0, 1.08 + i * 0.085, -2.27);
-    add('paint', box(1.38, 0.05, 0.05), 0, 1.4, -2.275);
-    add('paint', box(1.38, 0.05, 0.05), 0, 1.0, -2.275);
-    for (const sx of [-1, 1]) add('paint', box(0.05, 0.45, 0.05), sx * 0.665, 1.2, -2.275);
-    add('chrome', box(0.2, 0.11, 0.04), 0, 1.2, -2.29); // badge
+    // grille: a dark recess 12 cm behind the front face, with slats
+    add('trim', box(1.16, 0.34, 0.04), 0, 1.21, -2.26);
+    for (let i = 0; i < 4; i++) add('paint', box(1.1, 0.035, 0.03), 0, 1.08 + i * 0.085, -2.285);
+    add('chrome', box(0.16, 0.09, 0.03), 0, 1.21, -2.305); // badge
 
     // lights
     for (const sx of [-1, 1]) {
-      add('trim', box(0.42, 0.28, 0.05), sx * 0.63, 1.2, -2.27);   // bezel
-      add('head', box(0.32, 0.18, 0.02), sx * 0.63, 1.2, -2.3);     // lens
-      add('head', box(0.12, 0.09, 0.02), sx * 0.62, 0.72, -2.44);   // fog lamp
+      add('trim', box(0.34, 0.24, 0.03), sx * 0.78, 1.22, -2.30);   // bezel
+      add('head', box(0.26, 0.16, 0.02), sx * 0.78, 1.22, -2.322);  // lens
+      add('head', box(0.11, 0.08, 0.02), sx * 0.66, 0.72, -2.44);   // fog lamp
       add('tail', box(0.16, 0.34, 0.04), sx * 0.72, 1.3, 2.29);
       add('tail', box(0.1, 0.1, 0.04), sx * 0.58, 1.04, 2.29);
       // mirrors
