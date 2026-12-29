@@ -30,8 +30,10 @@ function buildGeometries() {
     coloredBox(0.42, 0.6, 0.26, 0, 1.06, 0, BODY_COLOR), // torso
     coloredBox(0.46, 0.26, 0.3, 0, 1.12, 0, VEST_COLOR), // vest
     coloredBox(0.34, 0.2, 0.24, 0, 0.7, 0, GEAR_COLOR), // hips
-    coloredBox(0.2, 0.22, 0.2, 0, 1.55, 0, SKIN_COLOR), // head
-    coloredBox(0.23, 0.08, 0.23, 0, 1.64, 0, GEAR_COLOR), // helmet
+    coloredBox(0.13, 0.12, 0.13, 0, 1.4, 0, SKIN_COLOR), // neck
+    coloredBox(0.22, 0.24, 0.22, 0, 1.57, 0, SKIN_COLOR), // head
+    coloredBox(0.25, 0.09, 0.25, 0, 1.67, 0, GEAR_COLOR), // helmet
+    coloredBox(0.26, 0.05, 0.06, 0, 1.6, 0.12, GEAR_COLOR), // visor
     coloredBox(0.12, 0.5, 0.13, -0.28, 1.1, 0, BODY_COLOR), // left arm
     coloredBox(0.12, 0.5, 0.13, 0.28, 1.1, 0, BODY_COLOR), // right arm
   ]);
