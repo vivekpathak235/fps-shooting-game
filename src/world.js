@@ -67,7 +67,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
         if (t) t.anisotropy = maxAniso;
       }),
       loadTexture(loader, `${BASE}textures/${name}_nor_gl.jpg`, false).then((t) => (tex[name].normal = t)),
-      loadTexture(loader, `${BASE}textures/${name}_rough.jpg`, false).then((t) => (tex[name].rough = t))
+      loadTexture(loader, `${BASE}textures/${name}_arm.jpg`, false).then((t) => (tex[name].arm = t))
     );
   }
   const hdriPromise = new Promise((resolve) => {
@@ -87,24 +87,98 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // -------------------------------------------------------------------------
   // materials
   // -------------------------------------------------------------------------
+  // Poly Haven sets ship an ARM map: R = ambient occlusion, G = roughness, B = metalness.
+  // One texture drives all three, so a full PBR surface costs three files, not five.
   function mat(name, opts = {}) {
     const t = tex[name];
+    const arm = t.arm || null;
+    if (arm) arm.channel = 0; // primary UVs (our geometry carries world-scale UVs)
     const m = new THREE.MeshStandardMaterial({
       map: t.map || null,
       normalMap: t.normal || null,
-      roughnessMap: t.rough || null,
-      metalness: opts.metalness ?? 0,
+      aoMap: arm,
+      roughnessMap: arm,
+      metalnessMap: arm,
+      metalness: opts.metalness ?? (arm ? 1 : 0),
       roughness: opts.roughness ?? 1,
       color: opts.color ?? 0xffffff,
       vertexColors: !!opts.vertexColors,
       flatShading: !!opts.flat,
+      aoMapIntensity: opts.ao ?? 1,
     });
-    if (t.normal) m.normalScale.set(0.95, 0.95);
-    if (opts.repeat && t.map) {
-      // shared textures are wrapped per material via offset trick not possible;
-      // instead geometry UVs are already in world units.
+    if (t.normal) {
+      const ns = opts.normalScale ?? 1.1;
+      m.normalScale.set(ns, ns);
     }
     return m;
+  }
+
+  // Procedural plastic: roughness variation plus a fine normal, generated at
+  // runtime so it costs no download.
+  function makePlasticMaps(size = 256) {
+    const rnd = mulberry32(9182);
+    const grain = new Float32Array(size * size);
+    const heights = new Float32Array(size * size);
+    for (let i = 0; i < size * size; i++) grain[i] = rnd();
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let sum = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            sum += grain[((y + oy + size) % size) * size + ((x + ox + size) % size)];
+          }
+        }
+        heights[y * size + x] = sum / 9;
+      }
+    }
+    const mkCanvas = (size) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      return c;
+    };
+    const normalCanvas = mkCanvas(size);
+    const nctx = normalCanvas.getContext('2d');
+    const nimg = nctx.createImageData(size, size);
+    const strength = 2.2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const hL = heights[y * size + ((x - 1 + size) % size)];
+        const hR = heights[y * size + ((x + 1) % size)];
+        const hU = heights[((y - 1 + size) % size) * size + x];
+        const hD = heights[((y + 1) % size) * size + x];
+        const nx = (hL - hR) * strength;
+        const ny = (hU - hD) * strength;
+        const nz = 1;
+        const len = Math.hypot(nx, ny, nz);
+        const i = (y * size + x) * 4;
+        nimg.data[i] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+        nimg.data[i + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+        nimg.data[i + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+        nimg.data[i + 3] = 255;
+      }
+    }
+    nctx.putImageData(nimg, 0, 0);
+
+    const roughCanvas = mkCanvas(size);
+    const rctx = roughCanvas.getContext('2d');
+    const rimg = rctx.createImageData(size, size);
+    for (let i = 0; i < size * size; i++) {
+      const v = Math.round((0.52 + (heights[i] - 0.5) * 0.16) * 255);
+      rimg.data[i * 4] = 255;
+      rimg.data[i * 4 + 1] = v;
+      rimg.data[i * 4 + 2] = 0;
+      rimg.data[i * 4 + 3] = 255;
+    }
+    rctx.putImageData(rimg, 0, 0);
+
+    const mk = (canvas, srgb) => {
+      const t = new THREE.CanvasTexture(canvas);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.anisotropy = maxAniso;
+      return t;
+    };
+    return { normal: mk(normalCanvas, false), rough: mk(roughCanvas, false) };
   }
 
   const M = {
@@ -114,8 +188,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     wood: mat('wood', { roughness: 0.85 }),
     woodDark: mat('wood', { roughness: 0.9, color: 0x9a8f84 }),
     concrete: mat('concrete', { roughness: 0.92 }),
-    metal: mat('metal', { metalness: 0.45, roughness: 0.62, color: 0xb9bcc0 }),
-    metalDark: mat('metal', { metalness: 0.4, roughness: 0.6, color: 0x7c8188 }),
+    metal: mat('metal', { metalness: 1, roughness: 1, color: 0xa8adb4 }),
+    metalDark: mat('metal', { metalness: 1, roughness: 1, color: 0x6f747b }),
     bark: new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95 }),
     pine: new THREE.MeshStandardMaterial({ color: 0x2c4a2e, roughness: 0.95, flatShading: true }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x3e6134, roughness: 0.95, flatShading: true }),
@@ -130,6 +204,20 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     }),
     sandbag: new THREE.MeshStandardMaterial({ map: tex.dirt.map || null, color: 0x8a8168, roughness: 1 }),
     grassTuft: new THREE.MeshLambertMaterial({ color: 0x5f7d45, side: THREE.DoubleSide }),
+    plastic: (() => {
+      const pm = makePlasticMaps(256);
+      pm.normal.repeat.set(3, 3);
+      pm.rough.repeat.set(3, 3);
+      const m = new THREE.MeshStandardMaterial({
+        color: 0x2a2d33,
+        roughnessMap: pm.rough,
+        normalMap: pm.normal,
+        roughness: 1,
+        metalness: 0,
+      });
+      m.normalScale.set(0.45, 0.45);
+      return m;
+    })(),
     road: mat('dirt', { roughness: 1, color: 0xcfc6b6 }),
   };
 
@@ -973,6 +1061,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
 
   return {
     scene,
+    surfaces: tex,
+    plasticMaps: { normal: M.plastic.normalMap, rough: M.plastic.roughnessMap },
     terrainY,
     groundHeightAt,
     colliders,

@@ -63,17 +63,66 @@ function gripTexture(base, speck) {
   return t;
 }
 
-function makeMats() {
+function makeMats(surfaces = {}, plasticMaps = {}) {
+  const tile = (t, r) => {
+    if (!t) return null;
+    const c = t.clone();
+    c.needsUpdate = true;
+    c.repeat.set(r, r);
+    c.channel = 0;
+    return c;
+  };
+  const metalMap = tile(surfaces.metal && surfaces.metal.map, 3);
+  const metalNor = tile(surfaces.metal && surfaces.metal.normal, 3);
+  const metalArm = tile(surfaces.metal && surfaces.metal.arm, 3);
+  const woodMap = tile(surfaces.wood && surfaces.wood.map, 2);
+  const woodNor = tile(surfaces.wood && surfaces.wood.normal, 2);
+  const woodArm = tile(surfaces.wood && surfaces.wood.arm, 2);
+  const plasticNor = tile(plasticMaps.normal, 5);
+  const plasticRough = tile(plasticMaps.rough, 5);
+
+  const pbr = (map, nor, arm, extra = {}) =>
+    new THREE.MeshStandardMaterial({
+      map,
+      normalMap: nor,
+      aoMap: arm,
+      roughnessMap: arm,
+      metalnessMap: arm,
+      metalness: 1,
+      roughness: 1,
+      envMapIntensity: 1.1,
+      ...extra,
+    });
+
+  const polymer = new THREE.MeshStandardMaterial({
+    color: 0x2b2e34,
+    roughnessMap: plasticRough,
+    normalMap: plasticNor,
+    roughness: 1,
+    metalness: 0,
+    envMapIntensity: 0.9,
+  });
+  polymer.normalScale.set(0.4, 0.4);
+
+  const grip = new THREE.MeshStandardMaterial({
+    map: gripTexture('#191a1e', '#2c2f35'),
+    roughnessMap: plasticRough,
+    normalMap: plasticNor,
+    roughness: 1,
+    metalness: 0.05,
+  });
+  grip.normalScale.set(0.6, 0.6);
+
   return {
-    steel: new THREE.MeshStandardMaterial({ color: 0x3f444b, metalness: 0.82, roughness: 0.38 }),
-    steelDark: new THREE.MeshStandardMaterial({ color: 0x232529, metalness: 0.7, roughness: 0.5 }),
-    polymer: new THREE.MeshStandardMaterial({ color: 0x1e2024, metalness: 0.15, roughness: 0.85 }),
-    accent: new THREE.MeshStandardMaterial({ color: 0xa4acb6, metalness: 0.9, roughness: 0.26 }),
-    wood: new THREE.MeshStandardMaterial({ color: 0x6d4326, metalness: 0.05, roughness: 0.72 }),
-    woodDark: new THREE.MeshStandardMaterial({ color: 0x4e2f1b, metalness: 0.05, roughness: 0.78 }),
+    steel: pbr(metalMap, metalNor, metalArm, { color: 0xb4bac2 }),
+    steelDark: pbr(metalMap, metalNor, metalArm, { color: 0x787e86 }),
+    polymer,
+    accent: pbr(metalMap, metalNor, metalArm, { color: 0xd8dde3 }),
+    wood: pbr(woodMap, woodNor, woodArm, { color: 0xdcb590 }),
+    woodDark: pbr(woodMap, woodNor, woodArm, { color: 0x9c7a58 }),
     glove: new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.96 }),
     sleeve: new THREE.MeshStandardMaterial({ color: 0x3a4038, roughness: 0.96 }),
-    grip: new THREE.MeshStandardMaterial({ map: gripTexture('#191a1e', '#2c2f35'), roughness: 0.95, metalness: 0.1 }),
+    grip,
   };
 }
 
@@ -582,7 +631,7 @@ export class WeaponSystem {
     this.raycaster = new THREE.Raycaster();
     this.raycaster.far = 220;
     this.flashTex = flashTexture();
-    this.mats = makeMats();
+    this.mats = makeMats(world.surfaces, world.plasticMaps);
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.01, 12);
