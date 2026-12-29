@@ -208,8 +208,8 @@ export class Vehicle {
       add('trim', box(0.12, 0.06, 0.12), sx * 0.98, 1.6, -0.86);
       add('trim', box(0.1, 0.18, 0.3), sx * 1.08, 1.62, -0.86);
       // door handles
-      add('chrome', box(0.05, 0.07, 0.24), sx * 0.93, 1.47, -0.42);
-      add('chrome', box(0.05, 0.07, 0.24), sx * 0.93, 1.47, 0.92);
+      add('trim', box(0.05, 0.07, 0.24), sx * 0.93, 1.47, -0.42);
+      add('trim', box(0.05, 0.07, 0.24), sx * 0.93, 1.47, 0.92);
       // snorkel / air intake on the right
     }
     add('trim', box(0.1, 0.8, 0.12), 0.88, 1.62, -1.16);
@@ -340,7 +340,7 @@ export class Vehicle {
     })();
 
     this.wheels = [];
-    const rimMat = mat(0x2a2e32, { metalness: 0.35, roughness: 0.6 });
+    const rimMat = mat(0x15171a, { metalness: 0.1, roughness: 0.72 });
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const holder = new THREE.Group();
