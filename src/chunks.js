@@ -12,7 +12,7 @@ const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 // Chunk index k maps to a slab that starts exactly at the detailed map edge
 // (200 m), so there is no gap and no overlap with the map he already plays on.
 
-const DROP = 1.2; // skirt depth that hides any crack at a band boundary
+const DROP = 4; // skirt depth that hides any crack at a band boundary
 
 export class ChunkTerrain {
   constructor(scene, opts) {
@@ -187,6 +187,19 @@ export class ChunkTerrain {
     geo.setAttribute('color', new THREE.BufferAttribute(sc, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
+    // The skirt hangs below the ground to close cracks at band boundaries, so
+    // it has to shade like the ground it hangs from. Its own faces point
+    // sideways, which made it a black line along every chunk edge; copying the
+    // edge vertex normals onto the skirt fixes that at the source.
+    {
+      const nrm = geo.attributes.normal;
+      for (let k = 0; k < edge.length; k++) {
+        const v = edge[k];
+        const w = skirtStart + k;
+        nrm.setXYZ(w, nrm.getX(v), nrm.getY(v), nrm.getZ(v));
+      }
+      nrm.needsUpdate = true;
+    }
     geo.computeBoundingSphere();
     return geo;
   }
