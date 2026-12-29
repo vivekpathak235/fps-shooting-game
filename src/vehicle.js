@@ -53,9 +53,9 @@ export class Vehicle {
     this.input = input;
     this.camera = camera;
 
-    this.pos = new THREE.Vector3(16, 0, 56);
+    this.pos = new THREE.Vector3(6, 0, 46);
     this.pos.y = world.groundHeightAt(this.pos.x, this.pos.z) + RIDE;
-    this.yaw = 0;
+    this.yaw = 0.35;
     this.pitch = 0;
     this.roll = 0;
     this.vel = new THREE.Vector3();
@@ -787,10 +787,12 @@ export class Vehicle {
     if (!this.engGain || !this.engOsc) return;
     const fire = (this.rpm / 60) * 2; // four cylinders, two firings a revolution
     const t = this.engGain.context.currentTime;
+    if (!Number.isFinite(fire) || !Number.isFinite(t)) return;
     this.engOsc.frequency.setTargetAtTime(clamp(fire, 22, 190), t, 0.04);
     this.engOsc2.frequency.setTargetAtTime(clamp(fire * 0.5, 11, 95), t, 0.05);
     this.engLp.frequency.setTargetAtTime(520 + clamp(this.rpm / 4400, 0, 1) * 1500, t, 0.06);
-    const target = this.driving ? 0.028 + Math.abs(throttle) * 0.05 : 0;
+    const target = this.driving ? 0.028 + Math.abs(Number(throttle) || 0) * 0.05 : 0;
+    if (!Number.isFinite(target)) return;
     this.engGain.gain.setTargetAtTime(target, t, 0.08);
   }
 

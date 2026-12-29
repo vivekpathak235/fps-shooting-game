@@ -1,0 +1,40 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const URL = process.env.URL || 'http://localhost:4181/';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1000, height: 600 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+await p.goto(URL + '?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 90000 });
+await p.click('#start');
+await sleep(700);
+// as the player spawns: look at the truck
+await p.evaluate(() => {
+  const f = window.__fps, v = f.vehicle;
+  const s = f.state();
+  const yaw = Math.atan2(-(v.pos.x - s.pos[0]), -(v.pos.z - s.pos[2]));
+  f.look(yaw, -0.05);
+  f.simulate(0.4);
+});
+await sleep(350);
+await p.screenshot({ path: '/downloads/suv-spawn.png' });
+const out = await p.evaluate(() => {
+  const f = window.__fps, v = f.vehicle;
+  const r = { spawnDist: +Math.hypot(v.pos.x - f.state().pos[0], v.pos.z - f.state().pos[2]).toFixed(1) };
+  f.enterCar();
+  f.key('KeyW', true);
+  f.simulate(3);
+  const s3 = f.state().vehicle;
+  f.simulate(3);
+  const s6 = f.state().vehicle;
+  f.key('KeyW', false);
+  r.kmh3 = s3.kmh; r.gear3 = s3.gear; r.kmh6 = s6.kmh; r.gear6 = s6.gear;
+  r.moved = +Math.hypot(s6.pos[0] - v.pos.x, s6.pos[2] - v.pos.z).toFixed(1);
+  f.exitCar();
+  r.exit = f.state().vehicle.driving === false;
+  return r;
+});
+console.log(JSON.stringify({ out, errors: errs.slice(0,3) }));
+await b.close();
