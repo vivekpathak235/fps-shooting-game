@@ -221,16 +221,24 @@
   #carPrompt kbd{display:inline-block;padding:1px 6px;margin-right:7px;border-radius:5px;background:rgba(255,255,255,.16);font:700 11px/1.5 ui-monospace,monospace}
   body.driving #crosshair,body.driving #ammo,body.driving #weaponName,body.driving #reload{display:none}
   body.driving #btnFire,body.driving #btnReload,body.driving #btnJump,body.driving #btnSwap,body.driving #btnAds{display:none!important}
-  #btnDrive,#btnGas,#btnRev,#btnHandbrake,#btnCam,#btnMode{display:none}
+  /* ---------- driving touch controls: plain arrows and pedals ---------- */
+  #btnDrive,#btnLeft,#btnRight,#btnGas,#btnBrake,#btnCam,#btnMode{display:none}
   body.touch #btnDrive{display:flex}
-  body.touch.driving #btnGas,body.touch.driving #btnRev,body.touch.driving #btnHandbrake,body.touch.driving #btnCam,body.touch.driving #btnMode{display:flex}
-  #btnGas,#btnRev{width:74px;height:74px;font-size:20px}
-  #btnDrive{right:calc(16px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));width:64px;height:64px;font-size:12px}
-  #btnGas{right:calc(16px + env(safe-area-inset-right));bottom:calc(230px + env(safe-area-inset-bottom))}
-  #btnRev{right:calc(100px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom))}
-  #btnHandbrake{right:calc(100px + env(safe-area-inset-right));bottom:calc(236px + env(safe-area-inset-bottom));width:60px;height:60px;font-size:10px}
-  #btnCam{left:calc(16px + env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));width:52px;height:52px;font-size:10px}
-  #btnMode{left:calc(16px + env(safe-area-inset-left));top:calc(156px + env(safe-area-inset-top));width:52px;height:52px;font-size:11px}
+  body.touch.driving #btnLeft,body.touch.driving #btnRight,body.touch.driving #btnGas,
+  body.touch.driving #btnBrake,body.touch.driving #btnCam,body.touch.driving #btnMode{display:flex}
+  body.driving #stick,body.driving #knob{display:none!important}
+  #btnLeft,#btnRight,#btnGas,#btnBrake{width:80px;height:80px;font-size:26px;bottom:calc(10px + env(safe-area-inset-bottom))}
+  #btnLeft{left:calc(16px + env(safe-area-inset-left))}
+  #btnRight{left:calc(108px + env(safe-area-inset-left))}
+  #btnGas{right:calc(16px + env(safe-area-inset-right))}
+  #btnBrake{right:calc(108px + env(safe-area-inset-right));font-size:13px;letter-spacing:.08em}
+  #btnDrive{right:calc(16px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px}
+  #btnCam{left:calc(16px + env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));width:56px;height:56px;font-size:11px}
+  #btnMode{left:calc(16px + env(safe-area-inset-left));top:calc(162px + env(safe-area-inset-top));width:56px;height:56px;font-size:12px}
+  body.touch #carHud{bottom:auto;top:calc(10px + env(safe-area-inset-top));padding:8px 12px 9px;gap:10px}
+  body.touch #carSpeed{font-size:26px}
+  body.touch #carRpmWrap{width:110px}
+  body.touch #carView{top:calc(72px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
@@ -270,9 +278,10 @@
   </div>
 
     <div class="tbtn" id="btnDrive">E</div>
+    <div class="tbtn" id="btnLeft">◀</div>
+    <div class="tbtn" id="btnRight">▶</div>
     <div class="tbtn" id="btnGas">▲</div>
-    <div class="tbtn" id="btnRev">▼</div>
-    <div class="tbtn" id="btnHandbrake">BRAKE</div>
+    <div class="tbtn" id="btnBrake">BRAKE</div>
     <div class="tbtn" id="btnCam">CAM</div>
     <div class="tbtn" id="btnMode">4WD</div>
   <div id="overlay">

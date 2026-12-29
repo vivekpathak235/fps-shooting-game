@@ -344,35 +344,30 @@ export class Vehicle {
     btn('btnDrive', () => { this.toggleQueued = true; });
     btn('btnCam', () => { this.cycleCamera(); });
     btn('btnMode', () => { this.cycleMode(); });
-    const brake = document.getElementById('btnHandbrake');
-    if (brake) {
-      brake.addEventListener('pointerdown', (e) => {
+    // plain pedals and arrows, the way an ordinary driving game does it: hold
+    // to steer, hold to go, hold to stop. No analog stick while driving.
+    const hold = (id, on, off) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const start = (e) => {
         e.preventDefault();
-        this.touchBrake = true;
-        brake.classList.add('on');
-      });
-      const off = () => { this.touchBrake = false; brake.classList.remove('on'); };
-      brake.addEventListener('pointerup', off);
-      brake.addEventListener('pointercancel', off);
-      brake.addEventListener('pointerleave', off);
-    }
-    // touch throttle / brake on the right: up = go, down = reverse
-    const gas = document.getElementById('btnGas');
-    if (gas) {
-      gas.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchThrottle = 1; gas.classList.add('on'); });
-      const off = () => { this.touchThrottle = 0; gas.classList.remove('on'); };
-      gas.addEventListener('pointerup', off);
-      gas.addEventListener('pointercancel', off);
-      gas.addEventListener('pointerleave', off);
-    }
-    const rev = document.getElementById('btnRev');
-    if (rev) {
-      rev.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchThrottle = -1; rev.classList.add('on'); });
-      const off = () => { this.touchThrottle = 0; rev.classList.remove('on'); };
-      rev.addEventListener('pointerup', off);
-      rev.addEventListener('pointercancel', off);
-      rev.addEventListener('pointerleave', off);
-    }
+        e.stopPropagation();
+        el.classList.add('on');
+        on();
+      };
+      const end = () => {
+        el.classList.remove('on');
+        off();
+      };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointercancel', end);
+      el.addEventListener('pointerleave', end);
+    };
+    hold('btnGas', () => { this.touchThrottle = 1; }, () => { if (this.touchThrottle > 0) this.touchThrottle = 0; });
+    hold('btnBrake', () => { this.touchThrottle = -1; }, () => { if (this.touchThrottle < 0) this.touchThrottle = 0; });
+    hold('btnLeft', () => { this.touchSteer = -1; }, () => { if (this.touchSteer < 0) this.touchSteer = 0; });
+    hold('btnRight', () => { this.touchSteer = 1; }, () => { if (this.touchSteer > 0) this.touchSteer = 0; });
   }
 
   cycleCamera() {
@@ -724,6 +719,10 @@ export class Vehicle {
 
   updateCamera(dt) {
     const cfg = this.cameraRig();
+    // a portrait phone sees far less to the sides, so back the boom off or the
+    // truck fills the screen the way a wide desktop view never does
+    const aspect = this.camera.aspect || 1.7;
+    const portrait = aspect < 1 ? clamp(1 + (1 - aspect) * 0.55, 1, 1.3) : 1;
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const back = fwd.clone().multiplyScalar(-1);
     const bonnet = this.cameraMode === 2;
@@ -733,10 +732,12 @@ export class Vehicle {
       this.pos.y + cfg.anchorY,
       this.pos.z + fwd.z * cfg.anchor
     );
+    const dist = cfg.dist * portrait;
+    const height = cfg.height * (portrait > 1 ? 1.08 : 1);
     let desired = new THREE.Vector3(
-      this.pos.x + back.x * cfg.dist,
-      this.pos.y + cfg.height,
-      this.pos.z + back.z * cfg.dist
+      this.pos.x + back.x * dist,
+      this.pos.y + height,
+      this.pos.z + back.z * dist
     );
 
     if (!bonnet) {
@@ -744,13 +745,13 @@ export class Vehicle {
       // a minimum boom so it can never end up inside the truck; if the boom is
       // still blocked at that length, lift the camera over the obstacle
       const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.5, this.pos.z);
-      const minBoom = 5.6;
-      let boom = cfg.dist;
+      const minBoom = 5.6 * portrait;
+      let boom = dist;
       let lift = 0;
       for (let i = 0; i < 6; i++) {
         desired.set(
           this.pos.x + back.x * boom,
-          this.pos.y + cfg.height + lift,
+          this.pos.y + height + lift,
           this.pos.z + back.z * boom
         );
         if (!this.blocked(desired)) break;
