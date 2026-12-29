@@ -365,15 +365,9 @@ function loop(now) {
   updateHud(dt);
 
   if (post) {
-    // Motion blur is only for a hard flick of the view. Walking, strafing and
-    // ordinary turning produce nothing at all: the threshold sits well above a
-    // normal look speed and the strength is capped low.
-    if (player) {
-      const lv = player.lastLook || { x: 0, y: 0 };
-      const lookMag = Math.hypot(lv.x || 0, lv.y || 0);
-      const flick = Math.max(0, (lookMag - 95) / 110);
-      post.setMotion(Math.min(0.3, flick * 0.3), lv.x || 0, lv.y || 0.001);
-    }
+    // no motion blur: drag-to-aim is the same input as a flick, so any smear
+    // would fire while he is aiming. Shake and the FOV kick carry the feel.
+    post.setMotion(0, 0, 1);
     post.render(scene, camera, weapons.scene, weapons.camera, dt);
   } else {
     renderer.clear();

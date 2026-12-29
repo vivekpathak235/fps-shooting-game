@@ -621,8 +621,15 @@ class Gun {
     }
 
     const origin = new THREE.Vector3();
-    camera.getWorldPosition(origin);
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const dir = new THREE.Vector3(0, 0, -1);
+    if (player && player.aimPos && player.aimQuat) {
+      // shake is visual only: the bullet leaves along the true aim
+      origin.copy(player.aimPos);
+      dir.applyQuaternion(player.aimQuat);
+    } else {
+      camera.getWorldPosition(origin);
+      dir.applyQuaternion(camera.quaternion);
+    }
     const spread = cfg.spread + (cfg.adsSpread - cfg.spread) * ads;
     dir.x += (Math.random() - 0.5) * spread;
     dir.y += (Math.random() - 0.5) * spread;

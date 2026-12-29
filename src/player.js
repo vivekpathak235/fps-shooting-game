@@ -240,6 +240,20 @@ export class Player {
     const oy = (Math.sin(t * 29.3 + 1.7) * 0.013 + Math.sin(t * 8.9) * 0.005) * k;
     const roll = Math.sin(t * 23.7 + 0.4) * 0.016 * k;
     const swayX = Math.cos(this.bobPhase) * (this.horizontalSpeed > 0.6 ? 0.012 : 0.003);
+    // the true aim, without the shake: bullets and the dot follow this, the
+    // picture shakes around it
+    if (!this.aimPos) {
+      this.aimPos = new THREE.Vector3();
+      this.aimQuat = new THREE.Quaternion();
+      this._aimEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    }
+    this.aimPos.set(
+      this.pos.x + swayX * 0.5,
+      this.pos.y + EYE + this.bob - this.landDip,
+      this.pos.z
+    );
+    this._aimEuler.set(this.pitch, this.yaw, Math.cos(this.bobPhase) * 0.004, 'YXZ');
+    this.aimQuat.setFromEuler(this._aimEuler);
     this.camera.position.set(
       this.pos.x + swayX * 0.5 + ox * 0.35,
       this.pos.y + EYE + this.bob - this.landDip + oy * 0.5,
