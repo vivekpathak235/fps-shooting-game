@@ -803,11 +803,15 @@ export class WeaponSystem {
     });
     this.decalGeo = new THREE.PlaneGeometry(0.16, 0.16);
 
-    const key = new THREE.DirectionalLight(0xfff0d8, 2.4);
+    // warm golden-hour key on the gun, with a cool rim so the metal reads
+    const key = new THREE.DirectionalLight(0xffd7a3, 3.1);
     key.position.set(-0.6, 1.2, 0.8);
     this.scene.add(key);
-    this.scene.add(new THREE.HemisphereLight(0xbfd6ea, 0x3a3630, 0.9));
-    this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+    const rim = new THREE.DirectionalLight(0x9fc4ee, 1.25);
+    rim.position.set(1.1, 0.35, -0.9);
+    this.scene.add(rim);
+    this.scene.add(new THREE.HemisphereLight(0xbfd6ea, 0x5a4632, 0.85));
+    this.scene.add(new THREE.AmbientLight(0xffe8cf, 0.22));
 
     this._buildSparks();
     this._buildCasings();

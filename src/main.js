@@ -5,6 +5,7 @@ import { WeaponSystem } from './weapon.js';
 import { Input } from './input.js';
 import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
+import { PostFX } from './post.js';
 
 const canvas = document.getElementById('game');
 const overlay = document.getElementById('overlay');
@@ -49,8 +50,16 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+renderer.toneMappingExposure = 1.06;
 renderer.autoClear = false;
+
+let post = null;
+try {
+  post = new PostFX(renderer);
+} catch (e) {
+  post = null;
+  console.warn('post-processing unavailable', e);
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.06, 420);
@@ -207,17 +216,27 @@ async function main() {
         if (weapons) weapons.update(step, player);
         if (enemies) enemies.update(step, player);
       }
-      renderer.clear();
-      renderer.render(scene, camera);
-      renderer.clearDepth();
-      renderer.render(weapons.scene, weapons.camera);
+      if (post) post.render(scene, camera, weapons.scene, weapons.camera, step);
+      else {
+        renderer.clear();
+        renderer.render(scene, camera);
+        renderer.clearDepth();
+        renderer.render(weapons.scene, weapons.camera);
+      }
       updateHud(step);
     },
     renderOnce() {
+      if (post) {
+        post.render(scene, camera, weapons.scene, weapons.camera, 0);
+        return;
+      }
       renderer.clear();
       renderer.render(scene, camera);
       renderer.clearDepth();
       renderer.render(weapons.scene, weapons.camera);
+    },
+    get post() {
+      return post;
     },
     THREE,
     get scene() {
@@ -330,10 +349,21 @@ function loop(now) {
   }
   updateHud(dt);
 
-  renderer.clear();
-  renderer.render(scene, camera);
-  renderer.clearDepth();
-  renderer.render(weapons.scene, weapons.camera);
+  if (post) {
+    // motion blur: fast movement and fast turns smear the frame a little
+    if (player) {
+      const lv = player.lastLook || { x: 0, y: 0 };
+      const speed = player.horizontalSpeed || 0;
+      const lookMag = Math.hypot(lv.x || 0, lv.y || 0);
+      post.setMotion(Math.min(0.9, speed * 0.075 + lookMag * 0.03), lv.x || 0, lv.y || 0.001);
+    }
+    post.render(scene, camera, weapons.scene, weapons.camera, dt);
+  } else {
+    renderer.clear();
+    renderer.render(scene, camera);
+    renderer.clearDepth();
+    renderer.render(weapons.scene, weapons.camera);
+  }
   requestAnimationFrame(loop);
 }
 
@@ -389,6 +419,7 @@ function resizeViewport() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
   renderer.setSize(w, h, false);
+  if (post) post.setSize(w, h);
   if (weapons) weapons.setAspect(w / h);
 }
 

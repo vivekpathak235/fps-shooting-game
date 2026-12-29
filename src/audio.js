@@ -169,20 +169,72 @@ export class AudioFX {
     n.start(t);
     n.stop(t + 0.14);
   }
-  step(surface = 'grass') {
+  // Footsteps change with what the boot lands on, like the reel's spatial
+  // audio step: grass muffles, gravel and concrete crunch, wood thuds, metal
+  // rings and a puddle splashes.
+  step(surface = 'grass', opts = {}) {
     if (!this.ctx || !this.enabled) return;
+    const key = surface === 'hard' ? 'concrete' : surface;
+    const P = {
+      grass: { f: 880, type: 'lowpass', gain: 0.05, decay: 0.1, q: 0.7, ring: 0 },
+      dirt: { f: 1150, type: 'lowpass', gain: 0.055, decay: 0.11, q: 0.8, ring: 0 },
+      gravel: { f: 2700, type: 'bandpass', gain: 0.07, decay: 0.13, q: 0.9, ring: 0 },
+      concrete: { f: 2100, type: 'bandpass', gain: 0.085, decay: 0.085, q: 1.1, ring: 0 },
+      wood: { f: 430, type: 'lowpass', gain: 0.09, decay: 0.12, q: 0.6, ring: 0 },
+      metal: { f: 3300, type: 'bandpass', gain: 0.055, decay: 0.16, q: 3.4, ring: 1 },
+      water: { f: 1500, type: 'bandpass', gain: 0.085, decay: 0.2, q: 0.5, ring: 0 },
+    }[key] || { f: 900, type: 'lowpass', gain: 0.05, decay: 0.1, q: 0.7, ring: 0 };
+
     const t = this._now();
-    const n = this._noiseSource(0.1);
+    const vol = opts.volume == null ? 1 : opts.volume;
+    const out = this.ctx.createGain();
+    out.gain.value = vol;
+    if (opts.pan != null && this.ctx.createStereoPanner) {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, opts.pan));
+      out.connect(panner).connect(this.master);
+    } else {
+      out.connect(this.master);
+    }
+
+    const n = this._noiseSource(0.12);
     const f = this.ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = surface === 'hard' ? 2200 : 900;
+    f.type = P.type;
+    f.frequency.value = P.f * (0.9 + Math.random() * 0.2);
+    f.Q.value = P.q;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(surface === 'hard' ? 0.1 : 0.055, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0004, t + 0.11);
-    n.connect(f).connect(g).connect(this.master);
+    g.gain.exponentialRampToValueAtTime(P.gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0004, t + P.decay);
+    n.connect(f).connect(g).connect(out);
     n.start(t);
-    n.stop(t + 0.13);
+    n.stop(t + P.decay + 0.02);
+
+    // a short pitched body so each surface has its own weight
+    const osc = this.ctx.createOscillator();
+    osc.type = key === 'metal' ? 'triangle' : 'sine';
+    const base = key === 'wood' ? 90 : key === 'metal' ? 520 : key === 'water' ? 300 : 140;
+    osc.frequency.setValueAtTime(base, t);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.55, t + P.decay);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(P.gain * (P.ring ? 0.5 : 0.35), t + 0.006);
+    og.gain.exponentialRampToValueAtTime(0.0002, t + P.decay * 1.1);
+    osc.connect(og).connect(out);
+    osc.start(t);
+    osc.stop(t + P.decay * 1.2 + 0.02);
+  }
+
+  // A footstep somewhere else in the world: quieter and panned by where it is.
+  stepAt(x, z, surface, listener) {
+    if (!this.ctx || !this.enabled || !listener) return;
+    const dx = x - listener.x;
+    const dz = z - listener.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 34) return;
+    const vol = Math.max(0.05, 0.7 * (1 - dist / 34));
+    const pan = Math.max(-0.9, Math.min(0.9, dx / 9));
+    this.step(surface, { volume: vol, pan });
   }
   land() {
     if (!this.ctx || !this.enabled) return;

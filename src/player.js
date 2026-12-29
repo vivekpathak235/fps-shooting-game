@@ -34,6 +34,11 @@ export class Player {
     this.fallSpeed = 0;
     this.surface = 'grass';
 
+    // camera feel: shake impulse, landing punch, speed-driven FOV
+    this.shakeAmp = 0;
+    this.shakeT = 0;
+    this.fovKick = 0;
+
     // aiming down sights
     this.weapons = null; // set by main once the weapon system exists
     this.adsT = 0;
@@ -59,6 +64,11 @@ export class Player {
     this.recoilYawTotal += yawKick;
     this.recoilPending = Math.min(0.4, this.recoilPending + settle);
     this.sinceFire = 0;
+    this.addShake(0.045 + Math.abs(pitchKick) * 1.6 + Math.abs(yawKick) * 0.8);
+  }
+
+  addShake(amount) {
+    this.shakeAmp = Math.min(1.5, this.shakeAmp + amount);
   }
 
   get eyePosition() {
@@ -125,7 +135,10 @@ export class Player {
 
     const ground = this.supportHeight();
     if (this.pos.y <= ground + 0.0005) {
-      if (!this.onGround && this.fallSpeed > 3.4) audio.land();
+      if (!this.onGround && this.fallSpeed > 3.4) {
+        audio.land();
+        this.addShake(Math.min(0.85, this.fallSpeed * 0.1));
+      }
       this.pos.y = ground;
       if (this.vel.y < 0) this.vel.y = 0;
       this.onGround = true;
@@ -148,7 +161,10 @@ export class Player {
     this.adsT = damp(this.adsT, wantAds ? 1 : 0, 16, dt);
     if (this.adsT < 0.002) this.adsT = 0;
     if (this.adsT > 0.998) this.adsT = 1;
-    const fov = lerp(this.baseFov, gun ? gun.config.adsFov : 60, this.adsT);
+    const speedNorm = clamp(this.horizontalSpeed / WALK_SPEED, 0, 1);
+    const speedFov = this.adsT > 0.05 ? 0 : speedNorm * speedNorm * 3.4;
+    const fov = lerp(this.baseFov, gun ? gun.config.adsFov : 60, this.adsT) + speedFov + this.fovKick;
+    this.fovKick = damp(this.fovKick, 0, 9, dt);
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
@@ -201,7 +217,9 @@ export class Player {
       this.stepTimer += dt * this.horizontalSpeed;
       if (this.stepTimer > 1.95) {
         this.stepTimer = 0;
-        audio.step(this.onGround ? 'grass' : 'hard');
+        const surf = this.world.surfaceAt ? this.world.surfaceAt(this.pos.x, this.pos.z) : 'grass';
+        this.surface = surf;
+        audio.step(surf);
       }
     } else {
       this.bobPhase += dt * 0.8;
@@ -214,13 +232,20 @@ export class Player {
   }
 
   syncCamera(dt) {
+    this.shakeT += dt || 0;
+    this.shakeAmp = damp(this.shakeAmp, 0, 6.5, dt || 0);
+    const k = this.shakeAmp;
+    const t = this.shakeT;
+    const ox = (Math.sin(t * 37.1) * 0.011 + Math.sin(t * 11.7 + 1.3) * 0.007) * k;
+    const oy = (Math.sin(t * 29.3 + 1.7) * 0.013 + Math.sin(t * 8.9) * 0.005) * k;
+    const roll = Math.sin(t * 23.7 + 0.4) * 0.016 * k;
     const swayX = Math.cos(this.bobPhase) * (this.horizontalSpeed > 0.6 ? 0.012 : 0.003);
     this.camera.position.set(
-      this.pos.x + swayX * 0.5,
-      this.pos.y + EYE + this.bob - this.landDip,
+      this.pos.x + swayX * 0.5 + ox * 0.35,
+      this.pos.y + EYE + this.bob - this.landDip + oy * 0.5,
       this.pos.z
     );
-    this.camera.rotation.set(this.pitch, this.yaw, Math.cos(this.bobPhase) * 0.004, 'YXZ');
+    this.camera.rotation.set(this.pitch + oy, this.yaw + ox, Math.cos(this.bobPhase) * 0.004 + roll, 'YXZ');
     this.camera.updateMatrixWorld();
   }
 

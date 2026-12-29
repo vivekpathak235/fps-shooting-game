@@ -330,6 +330,15 @@ export class Enemies {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i];
       const finished = e.update(dt, player);
+      // positional footsteps, so you can hear where they are coming from
+      if (!e.dead && player) {
+        e.stepAcc = (e.stepAcc || 0) + dt;
+        if (e.stepAcc > 0.54) {
+          e.stepAcc = 0;
+          const s = this.world.surfaceAt ? this.world.surfaceAt(e.pos.x, e.pos.z) : 'grass';
+          audio.stepAt(e.pos.x, e.pos.z, s, player.pos);
+        }
+      }
       if (finished) {
         this.targets = this.targets.filter((m) => !e.meshes.includes(m));
         e.dispose();

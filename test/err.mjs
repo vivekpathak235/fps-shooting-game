@@ -1,0 +1,10 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+const p = await b.newPage();
+p.on('console', (m) => console.log('CONSOLE', m.type(), m.text().slice(0,400)));
+p.on('pageerror', (e) => console.log('PAGEERROR', String(e).slice(0,600)));
+await p.goto('http://localhost:4173/?nofs=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
+await new Promise(r=>setTimeout(r,7000));
+console.log('ready?', await p.evaluate(()=> !!(window.__fps && window.__fps.ready)));
+console.log('errbox', await p.evaluate(()=> (document.getElementById('err')||{}).textContent));
+await b.close();

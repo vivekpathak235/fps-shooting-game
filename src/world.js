@@ -306,7 +306,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     })(),
     grassTuft: (() => {
       const n = makeNormalTexture(64, { seed: 51, cells: 10, strength: 1.6 });
-      return new THREE.MeshLambertMaterial({ color: 0x5f7d45, side: THREE.DoubleSide, normalMap: n });
+      return new THREE.MeshLambertMaterial({ color: 0x7d9a5c, emissive: 0x1d2614, side: THREE.DoubleSide });
     })(),
     plastic: (() => {
       const pm = makePlasticMaps(256);
@@ -1390,31 +1390,173 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     pmrem.compileEquirectangularShader();
     const env = pmrem.fromEquirectangular(hdri).texture;
     scene.environment = env;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.45;
+    scene.backgroundIntensity = 0.92;
     pmrem.dispose();
   } else {
     scene.background = new THREE.Color(0x9db6c9);
   }
-  scene.fog = new THREE.FogExp2(0xb6c6d2, 0.0045);
+  // Golden hour. The reel's whole look is a low, warm sun raking across the
+  // street, long shadows, and haze in the air rather than a noon sky.
+  scene.fog = new THREE.FogExp2(0xd7c1a0, 0.0074);
 
-  const sunDir = new THREE.Vector3(-0.42, 0.72, -0.55).normalize();
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.25);
+  const sunDir = new THREE.Vector3(-0.55, 0.34, -0.76).normalize();
+  const sun = new THREE.DirectionalLight(0xffc07a, 4.1);
   sun.position.copy(sunDir.clone().multiplyScalar(80));
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -42;
-  sun.shadow.camera.right = 42;
-  sun.shadow.camera.top = 42;
-  sun.shadow.camera.bottom = -42;
+  sun.shadow.camera.left = -58;
+  sun.shadow.camera.right = 58;
+  sun.shadow.camera.top = 58;
+  sun.shadow.camera.bottom = -58;
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 220;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.camera.far = 260;
+  sun.shadow.bias = -0.0007;
+  sun.shadow.normalBias = 0.04;
   scene.add(sun);
   scene.add(sun.target);
 
-  const hemi = new THREE.HemisphereLight(0xbcd6ea, 0x4a4636, 0.28);
+  const hemi = new THREE.HemisphereLight(0xa6c8ee, 0x7a5f3c, 0.42);
   scene.add(hemi);
+  const bounce = new THREE.DirectionalLight(0xffd9a8, 0.16);
+  bounce.position.set(sunDir.x * -40, 14, sunDir.z * -40);
+  scene.add(bounce);
+
+  // -------------------------------------------------------------------------
+  // atmosphere: a wet street through the village, puddles that mirror the sky,
+  // light shafts from the low sun and dust drifting in the air
+  // -------------------------------------------------------------------------
+  groundPatch([[18, 46], [17, 68], [20, 88], [18, 106]], 5.6, M.road);
+  fence(2, 52, 2, 102, 3.1);
+  fence(35, 52, 35, 102, 3.1);
+
+  const puddles = [];
+  const arnd = mulberry32(9137);
+  const puddleSpots = [];
+  for (let i = 0; i < 22; i++) {
+    const z = 50 + i * 2.4 + (arnd() - 0.5) * 1.6;
+    const x = 18 + (arnd() - 0.5) * 3.4;
+    puddleSpots.push([x, z, 0.5 + arnd() * 0.85, arnd() * Math.PI]);
+  }
+  for (let i = 0; i < 6; i++) {
+    puddleSpots.push([70 + arnd() * 12, -14 + arnd() * 14, 0.6 + arnd() * 0.8, arnd() * Math.PI]);
+  }
+  {
+    const geos = [];
+    for (const [x, z, r, rot] of puddleSpots) {
+      const g = new THREE.CircleGeometry(r, 12);
+      g.rotateX(-Math.PI / 2);
+      g.rotateY(rot);
+      g.scale(1, 1, 0.65);
+      g.translate(x, terrainY(x, z) + 0.045, z);
+      geos.push(g);
+      puddles.push({ x, z, r });
+    }
+    const merged = mergeGeometries(geos, false);
+    const water = new THREE.Mesh(
+      merged,
+      new THREE.MeshStandardMaterial({
+        color: 0x9fb8d2,
+        metalness: 0.15,
+        roughness: 0.06,
+        envMapIntensity: 2.6,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      })
+    );
+    water.receiveShadow = true;
+    root.add(water);
+  }
+
+  // light shafts: soft additive quads leaning away from the sun
+  {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 256;
+    const g2 = c.getContext('2d');
+    const grad = g2.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, 'rgba(255,226,180,0.95)');
+    grad.addColorStop(0.55, 'rgba(255,206,150,0.35)');
+    grad.addColorStop(1, 'rgba(255,200,140,0)');
+    g2.fillStyle = grad;
+    g2.fillRect(0, 0, 64, 256);
+    const side = g2.createLinearGradient(0, 0, 64, 0);
+    side.addColorStop(0, 'rgba(0,0,0,1)');
+    side.addColorStop(0.5, 'rgba(0,0,0,0)');
+    side.addColorStop(1, 'rgba(0,0,0,1)');
+    g2.globalCompositeOperation = 'destination-out';
+    g2.fillStyle = side;
+    g2.fillRect(0, 0, 64, 256);
+    const shaftTex = new THREE.CanvasTexture(c);
+    shaftTex.colorSpace = THREE.SRGBColorSpace;
+
+    const shaftGeos = [];
+    const spots = [];
+    for (let i = 0; i < 10; i++) spots.push([14 + arnd() * 14, 52 + i * 5.2]);
+    for (let i = 0; i < 6; i++) spots.push([-20 + arnd() * 40, 10 + arnd() * 40]);
+    for (const [x, z] of spots) {
+      const h = 7.5 + arnd() * 4.5;
+      const w = 2.0 + arnd() * 2.2;
+      const g = new THREE.PlaneGeometry(w, h);
+      g.rotateY((arnd() - 0.5) * 0.5);
+      g.rotateZ(-0.3);
+      g.translate(x, terrainY(x, z) + h * 0.3, z);
+      shaftGeos.push(g);
+    }
+    const shafts = new THREE.Mesh(
+      mergeGeometries(shaftGeos, false),
+      new THREE.MeshBasicMaterial({
+        map: shaftTex,
+        transparent: true,
+        opacity: 0.15,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      })
+    );
+    shafts.renderOrder = 3;
+    root.add(shafts);
+  }
+
+  // dust motes: a small point cloud that follows the player
+  let dust = null;
+  {
+    const N = 620;
+    const pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (arnd() - 0.5) * 34;
+      pos[i * 3 + 1] = arnd() * 9;
+      pos[i * 3 + 2] = (arnd() - 0.5) * 34;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const c2 = document.createElement('canvas');
+    c2.width = c2.height = 32;
+    const g3 = c2.getContext('2d');
+    const rg = g3.createRadialGradient(16, 16, 0, 16, 16, 16);
+    rg.addColorStop(0, 'rgba(255,240,215,0.95)');
+    rg.addColorStop(1, 'rgba(255,235,200,0)');
+    g3.fillStyle = rg;
+    g3.fillRect(0, 0, 32, 32);
+    const dustTex = new THREE.CanvasTexture(c2);
+    dust = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        size: 0.055,
+        map: dustTex,
+        transparent: true,
+        opacity: 0.3,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+        toneMapped: false,
+      })
+    );
+    dust.frustumCulled = false;
+    root.add(dust);
+  }
 
   // invisible boundary so the player cannot leave the map
   const B = BOUND + 2;
@@ -1438,6 +1580,17 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
 
   const spawn = new THREE.Vector3(0, terrainY(0, 38) + 0.1, 38);
 
+  function surfaceAt(x, z) {
+    for (const p of puddles) {
+      const dx = x - p.x;
+      const dz = z - p.z;
+      if (dx * dx + dz * dz < p.r * p.r * 0.85) return 'water';
+    }
+    if (Math.abs(x - 18) < 3.4 && z > 46 && z < 106) return 'dirt';
+    if (x > 58 && x < 92 && z > -26 && z < 12) return 'gravel';
+    return 'grass';
+  }
+
   function update(dt, playerPos) {
     // keep the shadow frustum around the player, snapped to reduce shimmer
     const sx = Math.round(playerPos.x / 2) * 2;
@@ -1445,6 +1598,18 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     sun.target.position.set(sx, 0, sz);
     sun.position.set(sx + sunDir.x * 80, sunDir.y * 80, sz + sunDir.z * 80);
     sun.target.updateMatrixWorld();
+
+    if (dust) {
+      dust.position.set(playerPos.x, 0, playerPos.z);
+      const a = dust.geometry.attributes.position;
+      const arr = a.array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i + 1] += dt * 0.22;
+        arr[i] += Math.sin((arr[i + 1] + arr[i]) * 0.6) * dt * 0.12;
+        if (arr[i + 1] > 9) arr[i + 1] -= 9;
+      }
+      a.needsUpdate = true;
+    }
   }
 
   return {
@@ -1459,6 +1624,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     spawn,
     update,
     sun,
+    surfaceAt,
     pads,
     info: { outpost: outpostInfo, warehouse: warehouseInfo, cabin: cabinInfo, batched: batchInfo },
   };
