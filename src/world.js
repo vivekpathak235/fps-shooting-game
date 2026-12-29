@@ -114,6 +114,75 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     return m;
   }
 
+
+  const safeTangents = (g) => {
+    if (!g || !g.index || !g.attributes.uv || !g.attributes.normal || !g.attributes.position) return g;
+    try {
+      g.computeTangents();
+    } catch (_) {}
+    return g;
+  };
+
+  // Tileable normal maps generated in the browser, so the surfaces that have no
+  // downloaded normal map still get real relief without adding a single byte to
+  // the page weight. Value noise on a wrapped grid, then central differences.
+  function makeNormalTexture(size = 128, opts = {}) {
+    const { seed = 7, cells = 8, strength = 2.0, stretchX = 1, stretchY = 1, octaves = 3 } = opts;
+    const height = new Float32Array(size * size);
+    for (let o = 0; o < octaves; o++) {
+      const c = Math.max(2, Math.round(cells * Math.pow(2, o)));
+      const rnd = mulberry32(seed + o * 131);
+      const grid = new Float32Array(c * c);
+      for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+      const amp = 1 / Math.pow(1.9, o);
+      const smooth = (t) => t * t * (3 - 2 * t);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const fx = ((x / size) * stretchX * c) % c;
+          const fy = ((y / size) * stretchY * c) % c;
+          const x0 = Math.floor(fx) % c;
+          const y0 = Math.floor(fy) % c;
+          const x1 = (x0 + 1) % c;
+          const y1 = (y0 + 1) % c;
+          const tx = smooth(fx - Math.floor(fx));
+          const ty = smooth(fy - Math.floor(fy));
+          const a = grid[y0 * c + x0];
+          const b = grid[y0 * c + x1];
+          const d = grid[y1 * c + x0];
+          const e = grid[y1 * c + x1];
+          height[y * size + x] += amp * lerp(lerp(a, b, tx), lerp(d, e, tx), ty);
+        }
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const hL = height[y * size + ((x - 1 + size) % size)];
+        const hR = height[y * size + ((x + 1) % size)];
+        const hU = height[((y - 1 + size) % size) * size + x];
+        const hD = height[((y + 1) % size) * size + x];
+        const nx = (hL - hR) * strength;
+        const ny = (hU - hD) * strength;
+        const nz = 1;
+        const len = Math.hypot(nx, ny, nz);
+        const i = (y * size + x) * 4;
+        img.data[i] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+        img.data[i + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+        img.data[i + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+        img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = maxAniso;
+    return t;
+  }
+
   // Procedural plastic: roughness variation plus a fine normal, generated at
   // runtime so it costs no download.
   function makePlasticMaps(size = 256) {
@@ -183,18 +252,38 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   }
 
   const M = {
-    grass: mat('grass', { vertexColors: true, roughness: 1 }),
+    grass: mat('grass', { vertexColors: true, roughness: 1, normalScale: 1.35 }),
     dirt: mat('dirt', { roughness: 1 }),
-    rock: mat('rock', { roughness: 0.95 }),
-    wood: mat('wood', { roughness: 0.85 }),
-    woodDark: mat('wood', { roughness: 0.9, color: 0x9a8f84 }),
-    concrete: mat('concrete', { roughness: 0.92 }),
-    metal: mat('metal', { metalness: 1, roughness: 1, color: 0xa8adb4 }),
-    metalDark: mat('metal', { metalness: 1, roughness: 1, color: 0x6f747b }),
-    bark: new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95 }),
-    pine: new THREE.MeshStandardMaterial({ color: 0x2c4a2e, roughness: 0.95, flatShading: true }),
-    leaf: new THREE.MeshStandardMaterial({ color: 0x3e6134, roughness: 0.95, flatShading: true }),
-    rockLow: new THREE.MeshStandardMaterial({ color: 0x6a6860, roughness: 0.95, flatShading: true }),
+    rock: mat('rock', { roughness: 0.95, normalScale: 1.4 }),
+    wood: mat('wood', { roughness: 0.85, normalScale: 1.25 }),
+    woodDark: mat('wood', { roughness: 0.9, color: 0x9a8f84, normalScale: 1.2 }),
+    concrete: mat('concrete', { roughness: 0.92, normalScale: 1.3 }),
+    metal: mat('metal', { metalness: 1, roughness: 1, color: 0xa8adb4, normalScale: 1.25 }),
+    metalDark: mat('metal', { metalness: 1, roughness: 1, color: 0x6f747b, normalScale: 1.25 }),
+    bark: (() => {
+      const n = makeNormalTexture(128, { seed: 11, cells: 7, strength: 3.2, stretchX: 3.2, stretchY: 0.35 });
+      const m = new THREE.MeshStandardMaterial({ color: 0x4a3a2c, roughness: 0.95, normalMap: n });
+      m.normalScale.set(1.6, 1.6);
+      return m;
+    })(),
+    pine: (() => {
+      const n = makeNormalTexture(128, { seed: 21, cells: 14, strength: 1.9 });
+      const m = new THREE.MeshStandardMaterial({ color: 0x2c4a2e, roughness: 0.95, flatShading: true, normalMap: n });
+      m.normalScale.set(0.9, 0.9);
+      return m;
+    })(),
+    leaf: (() => {
+      const n = makeNormalTexture(128, { seed: 23, cells: 12, strength: 2.1 });
+      const m = new THREE.MeshStandardMaterial({ color: 0x3e6134, roughness: 0.95, flatShading: true, normalMap: n });
+      m.normalScale.set(1.0, 1.0);
+      return m;
+    })(),
+    rockLow: (() => {
+      const n = makeNormalTexture(128, { seed: 31, cells: 5, strength: 2.8 });
+      const m = new THREE.MeshStandardMaterial({ color: 0x6a6860, roughness: 0.95, flatShading: true, normalMap: n });
+      m.normalScale.set(1.3, 1.3);
+      return m;
+    })(),
     glass: new THREE.MeshStandardMaterial({
       color: 0x2a3d47,
       metalness: 0.35,
@@ -203,8 +292,22 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       transparent: true,
       opacity: 0.92,
     }),
-    sandbag: new THREE.MeshStandardMaterial({ map: tex.dirt.map || null, color: 0x8a8168, roughness: 1 }),
-    grassTuft: new THREE.MeshLambertMaterial({ color: 0x5f7d45, side: THREE.DoubleSide }),
+    sandbag: (() => {
+      const n = makeNormalTexture(128, { seed: 41, cells: 18, strength: 1.7, stretchX: 2.6, stretchY: 0.8 });
+      n.repeat.set(2, 2);
+      const m = new THREE.MeshStandardMaterial({
+        map: tex.dirt.map || null,
+        color: 0x8a8168,
+        roughness: 1,
+        normalMap: n,
+      });
+      m.normalScale.set(1.25, 1.25);
+      return m;
+    })(),
+    grassTuft: (() => {
+      const n = makeNormalTexture(64, { seed: 51, cells: 10, strength: 1.6 });
+      return new THREE.MeshLambertMaterial({ color: 0x5f7d45, side: THREE.DoubleSide, normalMap: n });
+    })(),
     plastic: (() => {
       const pm = makePlasticMaps(256);
       pm.normal.repeat.set(3, 3);
@@ -318,6 +421,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   terrainGeo.setIndex(idx);
   terrainGeo.computeVertexNormals();
 
+  safeTangents(terrainGeo);
   const terrain = new THREE.Mesh(terrainGeo, M.grass);
   terrain.receiveShadow = true;
   terrain.name = 'terrain';
@@ -904,6 +1008,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     return [trunkMesh, folMesh];
   }
 
+  for (const g of [trunkGeo, pineGeo, decTrunk, leafGeo]) safeTangents(g);
   instanceTrees(pinePositions, trunkGeo, pineGeo, M.bark, M.pine, 0.3);
   instanceTrees(decPositions, decTrunk, leafGeo, M.bark, M.leaf, 0.32);
 
@@ -919,6 +1024,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     rp.setXYZ(i, x * d, y * d * 0.78, z * d);
   }
   rockGeo.computeVertexNormals();
+  safeTangents(rockGeo);
   const rocks = [];
   for (let i = 0; i < 2400 && rocks.length < 150; i++) {
     const x = (rnd() - 0.5) * 340;
@@ -975,7 +1081,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     }
     g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((verts.length / 3) * 2), 2));
     g.setIndex(idxs);
+    safeTangents(g);
     return g;
   })();
   const tuftCount = 4200;
@@ -1256,6 +1364,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       if (!b.geos.length) continue;
       const geo = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos, false);
       if (!geo) continue;
+      // tangents let the normal maps read in tangent space after batching
+      safeTangents(geo);
       const mesh = new THREE.Mesh(geo, b.mat);
       mesh.castShadow = b.cast;
       mesh.receiveShadow = b.receive;
