@@ -1409,6 +1409,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // static batching: fold every non-instanced prop into one mesh per material
   // per 48 m cell, so a bigger map does not mean hundreds more draw calls
   // -------------------------------------------------------------------------
+  // one merged mesh per material per cell: bigger cells mean fewer draw calls
+  // but coarser frustum culling, so this is the knob the perf pass tunes
+  const CELL = 400;
   const batchInfo = (() => {
     root.updateMatrixWorld(true);
     const buckets = new Map();
@@ -1421,10 +1424,14 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       const mat = o.material;
       if (!mat || Array.isArray(mat)) return;
       o.getWorldPosition(tmp);
-      const cell = `${Math.floor(tmp.x / 48)},${Math.floor(tmp.z / 48)}`;
-      const ray = keepTargets.has(o) ? 1 : 0;
-      const key = `${cell}|${mat.uuid}|${o.castShadow ? 1 : 0}|${o.receiveShadow ? 1 : 0}|${ray}`;
-      if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, receive: o.receiveShadow, ray: !!ray, geos: [] });
+      const cell = `${Math.floor(tmp.x / CELL)},${Math.floor(tmp.z / CELL)}`;
+      // raycastable props share a bucket with the rest: a merged mesh is a
+      // valid raycast target, so a separate bucket per ray flag only made more
+      // draw calls for the same picture
+      const ray = keepTargets.has(o);
+      const key = `${cell}|${mat.uuid}|${o.castShadow ? 1 : 0}|${o.receiveShadow ? 1 : 0}`;
+      if (!buckets.has(key)) buckets.set(key, { mat, cast: o.castShadow, receive: o.receiveShadow, ray: false, geos: [] });
+      if (ray) buckets.get(key).ray = true;
       const g = o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
       for (const name of Object.keys(g.attributes)) {
