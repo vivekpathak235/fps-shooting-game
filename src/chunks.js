@@ -455,16 +455,28 @@ export class ChunkTerrain {
           col.setHSL(0.09 + rnd() * 0.04, 0.2 + rnd() * 0.12, 0.44 + rnd() * 0.12);
           log.setColorAt(logs, col);
           logs++;
-          // a trunk this thick is solid: a box the player walks around, not through
+          // A trunk this thick is solid. The collision world is axis-aligned
+          // boxes, so one box round a diagonal trunk would block a rectangle of
+          // empty air; instead the trunk is covered by a few short boxes along
+          // its own direction, each small enough that the empty margin is under
+          // half a metre.
           if (this.colliderSink) {
-            const hx = Math.abs(Math.cos(yaw)) * len * 0.5 + 0.5;
-            const hz = Math.abs(Math.sin(yaw)) * len * 0.5 + 0.5;
-            const box = new THREE.Box3(
-              new THREE.Vector3(x - hx, y - 0.3, z - hz),
-              new THREE.Vector3(x + hx, y + 1.05, z + hz)
-            );
-            box._log = true;
-            this.colliderSink.push(box);
+            const segs = Math.max(3, Math.min(8, Math.round(len / 1.2)));
+            const seg = len / segs;
+            const dx = Math.cos(yaw);
+            const dz = -Math.sin(yaw);
+            for (let sIdx = 0; sIdx < segs; sIdx++) {
+              const t = -len / 2 + seg * (sIdx + 0.5);
+              const bx = x + dx * t;
+              const bz = z + dz * t;
+              const h = seg * 0.5 + 0.35;
+              const box = new THREE.Box3(
+                new THREE.Vector3(bx - h, y - 0.3, bz - h),
+                new THREE.Vector3(bx + h, y + 1.05, bz + h)
+              );
+              box._log = true;
+              this.colliderSink.push(box);
+            }
           }
           // a stump where the tree came down, sometimes
           if (rnd() < 0.5 && stumps < 900) {
