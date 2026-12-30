@@ -422,6 +422,9 @@ async function main() {
     get input() {
       return input;
     },
+    get audioRef() {
+      return audio;
+    },
     toggleMute() {
       return audio.toggleMute();
     },
