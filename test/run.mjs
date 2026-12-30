@@ -44,8 +44,18 @@ await page.waitForFunction('window.__fps && window.__fps.ready', { timeout: 9000
 await page.click('#start');
 await sleep(1200);
 
+// Two parts. The whole suite takes 108-120 s, which sits on the command
+// timeout and kept being killed just before its last check. PART=1 runs load,
+// movement, jump, collision, shooting, reload and the weapon checks; PART=2
+// runs the enemies section, the screenshots and the final error check. Both
+// print their own summary, so each one is a complete result on its own.
+const PART = process.env.PART || 'all';
+const wantA = PART === 'all' || PART === '1';
+const wantB = PART === 'all' || PART === '2';
+
 const st = () => page.evaluate(() => window.__fps.state());
 
+if (wantA) {
 // ---------------------------------------------------------------- load
 const s0 = await st();
 check('page loads with no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
@@ -271,6 +281,8 @@ const reloadM4 = await page.evaluate(() => {
 });
 check('M416 reload refills to 30 without touching the AK', reloadM4.mag === 30 && reloadM4.akMag === indep.akMag, JSON.stringify(reloadM4));
 
+} // end part 1
+if (wantB) {
 // ---------------------------------------------------------------- enemies
 const e0 = await page.evaluate(() => {
   const en = window.__fps.enemies;
@@ -347,6 +359,7 @@ if (!process.env.NOSHOTS) await page.screenshot({ path: `${OUT}/fps-desktop-2.pn
 const finalState = await st();
 check('no runtime errors after play', finalState.errors.length === 0, finalState.errors.slice(0, 3).join(' | '));
 
+} // end part 2
 fs.writeFileSync('/tmp/fps-test-results.json', JSON.stringify({ results, consoleErrors, consoleWarnings, consoleAll: consoleAll.slice(0, 40) }, null, 2));
 console.log('\n--- summary ---');
 console.log(`${results.filter((r) => r.ok).length}/${results.length} checks passed`);
