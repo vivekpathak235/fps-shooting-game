@@ -57,9 +57,11 @@ export function createSky(texture, opts = {}) {
     uHorizon: { value: opts.horizon == null ? 0.14 : opts.horizon },
     uIntensity: { value: opts.intensity == null ? 0.92 : opts.intensity },
     uHasMap: { value: texture ? 1 : 0 },
-    // the clamp is calibrated against the colour the terrain actually reaches
-    // where it stops, measured from a frame rather than assumed
-    uFogMul: { value: new THREE.Vector3(1, 1, 1) },
+    // Calibrated against the colour the terrain actually reaches where it
+    // stops, measured from frames rather than assumed: the fog colour straight
+    // through the shader came out (215,204,183) where the fogged ground is
+    // (214,192,159). These multipliers land it at (214,192,158).
+    uFogMul: { value: new THREE.Vector3(0.97, 0.79, 0.65) },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
