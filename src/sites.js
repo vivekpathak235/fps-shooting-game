@@ -404,6 +404,15 @@ function depot({ add, M }) {
   // loading dock
   add(0, 0.6, d / 2 + 2.2, w - 2, 1.2, 3.0, M.concrete, { tile: 2.4 });
   add(0, 0.05, d / 2 + 3.9, 3.2, 0.3, 1.2, M.concrete, { collide: false, tile: 2 });
+  // the inside: a lighter floor and back wall so the doorway is a room rather
+  // than a void, and a pallet stack just inside the opening to catch the light
+  add(0, 0.26, -0.4, w - 1.2, 0.08, d - 1.2, M.road, { collide: false, tile: 2.4, shadow: false });
+  add(0, h / 2 - 0.1, -d / 2 + 0.34, w - 0.9, h - 0.4, 0.18, M.road, { collide: false, tile: 2.2, shadow: false });
+  for (let i = 0; i < 3; i++) {
+    add(-1.5, 0.36 + i * 0.4, 1.4, 1.5, 0.16, 1.1, M.wood, { collide: false, rotY: 0.1 + i * 0.03, tile: 1.2, shadow: false });
+  }
+  add(-1.5, 1.35, 1.4, 1.1, 0.9, 0.9, M.woodDark, { collide: false, rotY: 0.2, tile: 1.2, shadow: false });
+
   // pallets and crates inside and out
   for (const [cx, cz, cs] of [
     [-4.2, -1.8, 1.0],
