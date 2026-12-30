@@ -24,5 +24,5 @@ const info = await p.evaluate(() => {
 console.log('groundPatch meshes', JSON.stringify(info));
 await p.evaluate(() => { const f = window.__fps; f.setPos(0, 52); f.look(Math.PI, -1.15); f.simulate(1.2); f.renderOnce(); });
 await sleep(300);
-await p.screenshot({ path: '/downloads/gp-spawn-road.png' });
+await p.screenshot({ path: process.env.OUT || '/downloads/gp-spawn-road.png' });
 await b.close();

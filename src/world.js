@@ -529,7 +529,10 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     }
     for (let i = 0; i < steps; i++) {
       const a = i * 2;
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      // wound so the face normal points up: (left_i, right_i, left_i+1).
+      // It was the other way round, which pointed every road and yard face at
+      // the ground and front-face culled the whole lot from above.
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
