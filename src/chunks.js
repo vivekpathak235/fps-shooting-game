@@ -237,11 +237,25 @@ export class ChunkTerrain {
     trunk.receiveShadow = false;
     trunk.count = 0;
     trunk.frustumCulled = false;
+    // fallen trees and stumps: two more instanced pools, so the forest floor
+    // costs two draw calls however much of it there is
+    const log = new THREE.InstancedMesh(this.propGeo.log, this.propMat.log, 700);
+    log.castShadow = true;
+    log.receiveShadow = true;
+    log.count = 0;
+    log.frustumCulled = false;
+    const stump = new THREE.InstancedMesh(this.propGeo.stump, this.propMat.stump, 900);
+    stump.castShadow = true;
+    stump.receiveShadow = true;
+    stump.count = 0;
+    stump.frustumCulled = false;
     this.group.add(rock);
     this.group.add(bush);
     this.group.add(pine);
     this.group.add(trunk);
-    this.props = [rock, bush, pine, trunk];
+    this.group.add(log);
+    this.group.add(stump);
+    this.props = [rock, bush, pine, trunk, log, stump];
     // the pools stay at full size; quality only limits how much of them is
     // filled, so changing quality never reallocates a buffer
     this.rockCap = 5000;
@@ -387,6 +401,72 @@ export class ChunkTerrain {
       trunk.instanceMatrix.needsUpdate = true;
       if (pine.instanceColor) pine.instanceColor.needsUpdate = true;
     }
+    // fallen trees and stumps: only in and around the forest, only near the
+    // player, and never on a road
+    const log = this.props[4];
+    const stump = this.props[5];
+    let logs = 0;
+    let stumps = 0;
+    if (log && stump && this.treeDensity) {
+      for (const c of order) {
+        const bx = this.bandAt(c.kx);
+        const bz = this.bandAt(c.kz);
+        const cx = (bx.min + bx.max) / 2;
+        const cz = (bz.min + bz.max) / 2;
+        const cd = Math.hypot(cx - (this._cx || 0), cz - (this._cz || 0));
+        if (cd > 240) continue;
+        let seed = ((c.kx + 211) * 2654435761) ^ ((c.kz + 389) * 40503);
+        const rnd = () => {
+          seed = (seed * 1664525 + 1013904223) & 0x7fffffff;
+          return seed / 0x7fffffff;
+        };
+        const area = ((bx.max - bx.min) * (bz.max - bz.min)) / 15625;
+        const f = Math.max(0.2, 1.4 - cd / 220);
+        const n = Math.round(area * f * 48);
+        for (let i = 0; i < n && logs < 700; i++) {
+          const x = bx.min + rnd() * (bx.max - bx.min);
+          const z = bz.min + rnd() * (bz.max - bz.min);
+          if (this.roadAt && this.roadAt(x, z)) continue;
+          const y = this.surfaceAt(x, z);
+          const dx = this.surfaceAt(x + 2, z) - this.surfaceAt(x - 2, z);
+          const dz = this.surfaceAt(x, z + 2) - this.surfaceAt(x, z - 2);
+          const slope = Math.hypot(dx, dz) / 4;
+          const d = this.treeDensity(x, z, y, slope);
+          if (rnd() > d * 1.6) continue;
+          const len = 3.0 + rnd() * 5.0;
+          pos.set(x, y - 0.06, z);
+          q.setFromEuler(new THREE.Euler(0, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.14, 'YXZ'));
+          sc.set(len, 0.7 + rnd() * 0.5, 0.7 + rnd() * 0.5);
+          m.compose(pos, q, sc);
+          log.setMatrixAt(logs, m);
+          col.setHSL(0.09 + rnd() * 0.04, 0.16 + rnd() * 0.12, 0.16 + rnd() * 0.1);
+          log.setColorAt(logs, col);
+          logs++;
+          // a stump where the tree came down, sometimes
+          if (rnd() < 0.5 && stumps < 900) {
+            pos.set(x + (rnd() - 0.5) * 2, y - 0.05, z + (rnd() - 0.5) * 2);
+            q.setFromAxisAngle(up, rnd() * Math.PI * 2);
+            sc.set(0.8 + rnd() * 0.6, 0.6 + rnd() * 0.7, 0.8 + rnd() * 0.6);
+            m.compose(pos, q, sc);
+            stump.setMatrixAt(stumps, m);
+            col.setHSL(0.1 + rnd() * 0.03, 0.18 + rnd() * 0.1, 0.2 + rnd() * 0.1);
+            stump.setColorAt(stumps, col);
+            stumps++;
+          }
+        }
+      }
+    }
+    if (log && stump) {
+      log.count = logs;
+      stump.count = stumps;
+      log.instanceMatrix.needsUpdate = true;
+      stump.instanceMatrix.needsUpdate = true;
+      if (log.instanceColor) log.instanceColor.needsUpdate = true;
+      if (stump.instanceColor) stump.instanceColor.needsUpdate = true;
+    }
+    this.stats.logs = logs;
+    this.stats.stumps = stumps;
+
     this.stats.rocks = rocks;
     this.stats.bushes = bushes;
     this.stats.trees = trees;

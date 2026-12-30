@@ -1094,6 +1094,28 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   instanceTrees(decPositions, decTrunk, leafGeo, M.bark, M.leaf, 0.32);
 
   // rocks
+  // fallen trees and stumps: a log is a lying cylinder with a root plate at one
+  // end, a stump is a short cylinder. Both are instanced, so the whole forest
+  // floor costs two draw calls.
+  const logGeo = (() => {
+    const parts = [];
+    const trunk = new THREE.CylinderGeometry(0.26, 0.34, 1, 7, 1);
+    trunk.rotateZ(Math.PI / 2); // lie it down along x
+    trunk.translate(0, 0.32, 0);
+    parts.push(trunk);
+    const plate = new THREE.CircleGeometry(0.55, 8);
+    plate.rotateY(Math.PI / 2);
+    plate.translate(-0.52, 0.36, 0);
+    parts.push(plate);
+    const g = mergeGeometries(parts);
+    g.computeVertexNormals();
+    return g;
+  })();
+  const stumpGeo = (() => {
+    const g = new THREE.CylinderGeometry(0.34, 0.44, 0.7, 7, 1);
+    g.translate(0, 0.35, 0);
+    return g;
+  })();
   const rockGeo = new THREE.IcosahedronGeometry(1, 0);
   const rp = rockGeo.attributes.position;
   const rn = makeNoise2D(4242);
@@ -1703,8 +1725,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     terrainColorAt,
     treeDensityAt,
     terrainMaterial: M.grass,
-    propGeo: { rock: rockGeo, tuft: bladeGeo, pine: pineGeo, trunk: trunkGeo, leaf: leafGeo },
-    propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark },
+    propGeo: { rock: rockGeo, tuft: bladeGeo, pine: pineGeo, trunk: trunkGeo, leaf: leafGeo, log: logGeo, stump: stumpGeo },
+    propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark, log: M.bark, stump: M.bark },
     detailExtent: DETAIL,
     groundHeightAt,
     setStreamSurface,
