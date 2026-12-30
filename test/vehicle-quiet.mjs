@@ -199,5 +199,19 @@ await sleep(300);
 // shot skipped
 
 out.errors = errs.slice(0, 5);
+// PASS/FAIL lines, so the suite runner can see this suite's result. A JSON-only
+// suite reported pass=0 fail=0, which is a result the runner cannot fail.
+function check(name, ok, detail) {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+}
+check('truck enters and shows the driving HUD', out.entered.driving && out.entered.hudOn && out.entered.gunHidden, JSON.stringify(out.entered));
+check('accelerates in gear 2', out.accel.kmh >= 40 && out.accel.gear === 2, `${out.accel.kmh} km/h, gear ${out.accel.gear}`);
+check('gear modes differ as designed', out.modes.high.kmh > out.modes.two.kmh && out.modes.two.kmh > out.modes.four.kmh, `4H ${out.modes.high.kmh} / 2H ${out.modes.two.kmh} / 4L ${out.modes.four.kmh}`);
+check('handbrake holds it still', out.handbrake.kmh === 0 && out.handbrake.hb, JSON.stringify(out.handbrake));
+check('three camera modes', out.cameras.length === 3, out.cameras.map((c) => c.mode).join(','));
+check('a wall stops the truck outside it', out.wall.stoppedOutside === true, `car z ${out.wall.carZ}, wall z ${out.wall.wallZ}`);
+check('leaving the truck gives the gun back', out.exit.gunBack === true && out.exit.driving === false, JSON.stringify(out.exit));
+check('no console errors', out.errors.length === 0, out.errors.join(' | '));
+
 console.log(JSON.stringify(out, null, 1));
 await b.close();
