@@ -7,7 +7,7 @@ import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
 import { PostFX } from './post.js';
 import { autoQuality, savedQuality, saveQuality, qualityFor, QUALITY_IDS } from './quality.js';
-import { createHorizon } from './horizon.js';
+import { createSky } from './sky.js';
 import { ChunkTerrain } from './chunks.js';
 import { Vehicle } from './vehicle.js';
 
@@ -89,7 +89,7 @@ if (input.isTouch) document.body.classList.add('touch');
 
 let world;
 let chunks;
-let horizon;
+let sky;
 let player;
 let vehicle;
 let weapons;
@@ -152,15 +152,15 @@ async function main() {
     limit: world.bounds - 8,
   });
   if (scene.fog) scene.fog.density = Q.fog;
-  // the streamed ground stops where the chunks stop; this fills the distance
-  // so the world never ends in a straight line
-  horizon = createHorizon({
-    heightAt: world.terrainHeight,
-    colorAt: world.terrainColorAt,
+  // the sky sphere owns the horizon: the HDRI above it, the fog colour below,
+  // so the ground can stop wherever the chunks stop without a visible edge
+  sky = createSky(scene.background && scene.background.isTexture ? scene.background : null, {
     fogColor: scene.fog ? scene.fog.color.getHex() : 0xd7c1a0,
-    far: camera.far,
+    intensity: scene.backgroundIntensity == null ? 0.92 : scene.backgroundIntensity,
   });
-  scene.add(horizon.group);
+  scene.background = null;
+  scene.add(sky.mesh);
+  sky.update(camera, camera.far);
   // the player walks on the drawn streamed surface, not the analytic height
   world.setStreamSurface((x, z) => chunks.surfaceAt(x, z));
   chunks.update({ x: world.spawn.x, z: world.spawn.z });
@@ -224,7 +224,7 @@ async function main() {
         chunks: chunks ? chunks.stats : null,
         roads: world.roads ? world.roads.stats() : null,
         water: world.water ? world.water.stats() : null,
-        horizon: horizon ? horizon.stats() : null,
+        sky: sky ? sky.stats() : null,
         vehicle: vehicle ? vehicle.state() : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
@@ -271,7 +271,7 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
-    if (horizon) horizon.update(player.pos, camera.far);
+    if (sky) sky.update(camera, camera.far);
       }
       return {
         shots: weapons ? weapons.shots : 0,
@@ -298,7 +298,7 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
-    if (horizon) horizon.update(player.pos, camera.far);
+    if (sky) sky.update(camera, camera.far);
       }
       if (post) post.render(scene, camera, weapons.scene, weapons.camera, step);
       else {
@@ -394,6 +394,14 @@ async function main() {
     },
     get input() {
       return input;
+    },
+    setSkyClamp(r, g, b) {
+      if (sky) sky.setClampMul(r, g, b);
+      return sky ? sky.stats() : null;
+    },
+    setSkyHorizon(v) {
+      if (sky) sky.setHorizon(v);
+      return sky ? sky.stats() : null;
     },
     setQuality(id) {
       applyQuality(id);
@@ -528,7 +536,7 @@ function loop(now) {
     enemies.update(dt, player);
     world.update(dt, player.pos);
     if (chunks) chunks.update(player.pos);
-    if (horizon) horizon.update(player.pos, camera.far);
+    if (sky) sky.update(camera, camera.far);
   }
   updateHud(dt);
 
@@ -659,15 +667,8 @@ function applyQuality(id, auto = false) {
   camera.far = Q.far;
   camera.updateProjectionMatrix();
   if (scene.fog) scene.fog.density = Q.fog;
-  // the streamed ground stops where the chunks stop; this fills the distance
-  // so the world never ends in a straight line
-  horizon = createHorizon({
-    heightAt: world.terrainHeight,
-    colorAt: world.terrainColorAt,
-    fogColor: scene.fog ? scene.fog.color.getHex() : 0xd7c1a0,
-    far: camera.far,
-  });
-  scene.add(horizon.group);
+  // the sky sphere follows the new far plane
+  if (sky) sky.update(camera, camera.far);
   if (post) post.enabled = Q.post;
   if (chunks) chunks.setQuality({ radius: Q.chunkRadius, caps: Q.caps, treeFar: Q.treeFar, trunkFar: Q.trunkFar });
   if (perfQual) perfQual.textContent = Q.label;
