@@ -1605,11 +1605,27 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // -------------------------------------------------------------------------
   // public surface
   // -------------------------------------------------------------------------
+  // Outside the hand-built map the ground the player walks on has to be the
+  // ground they see: the streamed mesh is a coarse grid of the same height
+  // function, and on steep ground the drawn triangle can sit well above or
+  // below the analytic height. main.js hands this in once the chunk terrain
+  // exists, so the player, the enemies and the truck stand on the drawn surface.
+  let streamSurfaceAt = null;
+  function setStreamSurface(fn) {
+    streamSurfaceAt = fn;
+  }
+
   function groundHeightAt(x, z) {
     // a bridge deck is walkable ground even though the terrain below it is not
     const deck = roads.deckAt(x, z);
     if (deck != null) return deck + 0.14;
-    if (Math.abs(x) > DETAIL || Math.abs(z) > DETAIL) return heightAt(x, z);
+    if (Math.abs(x) > DETAIL || Math.abs(z) > DETAIL) {
+      if (streamSurfaceAt) {
+        const s = streamSurfaceAt(x, z);
+        if (s != null && Number.isFinite(s)) return s;
+      }
+      return heightAt(x, z);
+    }
     return terrainY(x, z);
   }
 
@@ -1666,6 +1682,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark },
     detailExtent: DETAIL,
     groundHeightAt,
+    setStreamSurface,
     colliders,
     targets,
     spawn,

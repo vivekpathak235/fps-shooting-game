@@ -127,6 +127,8 @@ async function main() {
     radius: 4,
     limit: world.bounds - 8,
   });
+  // the player walks on the drawn streamed surface, not the analytic height
+  world.setStreamSurface((x, z) => chunks.surfaceAt(x, z));
   chunks.update({ x: world.spawn.x, z: world.spawn.z });
 
   player = new Player(camera, world, input);

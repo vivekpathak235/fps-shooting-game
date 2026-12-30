@@ -31,7 +31,8 @@ const plan = await p.evaluate(() => {
     // a camera spot on the road, a little short of the closest point, so the
     // site is seen from along the road rather than from beside it
     const r = w.roads.routes.find((x) => x.id === best.route);
-    const cam = r.samples[Math.max(0, best.i - 2)];
+    const back = Math.max(2, Math.round((best.d + 12) / 5));
+    const cam = r.samples[Math.max(0, best.i - back)];
     const fwd = r.samples[Math.min(r.samples.length - 1, best.i + 1)];
     const dist = Math.hypot(s.x - cam[0], s.z - cam[1]);
     const pitch = Math.atan2(s.y + 1.4 - (w.groundHeightAt(cam[0], cam[1]) + 1.7), dist) + 0.04;

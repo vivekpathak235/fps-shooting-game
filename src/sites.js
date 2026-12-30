@@ -36,13 +36,18 @@ export function buildSites(ctx) {
 
   for (const site of SITES) {
     const y = ctx.ground(site.x, site.z);
-    const c = Math.cos(site.rotY);
-    const s = Math.sin(site.rotY);
+    // turn the site so its front (local +z) faces the road the player arrives on
+    const near = ctx.nearestRoad ? ctx.nearestRoad(site.x, site.z) : null;
+    const face = near
+      ? Math.atan2(near.x - site.x, near.z - site.z) + (site.faceOffset || 0)
+      : site.rotY;
+    const c = Math.cos(face);
+    const s = Math.sin(face);
     // local -> world, with the site's own rotation baked into each piece
     const add = (lx, ly, lz, w, h, d, mat, opts = {}) => {
       const wx = site.x + lx * c + lz * s;
       const wz = site.z - lx * s + lz * c;
-      return box(w, h, d, wx, y + ly, wz, mat, { ...opts, rotY: (opts.rotY || 0) + site.rotY });
+      return box(w, h, d, wx, y + ly, wz, mat, { ...opts, rotY: (opts.rotY || 0) + face });
     };
     const at = (lx, lz) => ({ x: site.x + lx * c + lz * s, z: site.z - lx * s + lz * c });
 
@@ -127,14 +132,15 @@ function checkpoint({ add, M, box, road, ground }) {
   add(hx - hw / 2, hh / 2, 0, 0.28, hh, hd, M.concrete, { tile: 2.2 });
   add(hx + hw / 2, hh / 2, 0, 0.28, hh, hd, M.concrete, { tile: 2.2 });
   add(hx, hh + 0.14, 0, hw + 0.6, 0.28, hd + 0.6, M.concrete, { tile: 3, collide: false });
-  // window and door on the road-facing side, so it reads as a manned post
-  add(hx - hw / 2 - 0.02, 1.85, -0.9, 0.1, 0.95, 1.5, M.glass, { collide: false, shadow: false });
-  add(hx - hw / 2 - 0.02, 1.05, 1.0, 0.12, 2.1, 1.0, M.metalDark, { collide: false, shadow: false });
-  add(hx - hw / 2 - 0.05, 2.18, 1.0, 0.1, 0.12, 1.2, M.metalDark, { collide: false, shadow: false });
-  // sign board over the door, on two posts
-  add(hx - hw / 2 - 0.5, 2.9, 1.0, 0.1, 0.6, 2.2, M.wood, { collide: false, shadow: false, tile: 1.2 });
-  add(hx - hw / 2 - 0.5, 2.55, 0.2, 0.08, 1.3, 0.08, M.metalDark, { collide: false, shadow: false });
-  add(hx - hw / 2 - 0.5, 2.55, 1.8, 0.08, 1.3, 0.08, M.metalDark, { collide: false, shadow: false });
+  // door, window and sign on the road-facing side, so it reads as a manned post
+  add(hx - 1.1, 1.85, hd / 2 + 0.02, 1.6, 0.95, 0.1, M.glass, { collide: false, shadow: false });
+  add(hx + 1.1, 1.05, hd / 2 + 0.02, 1.0, 2.1, 0.12, M.metalDark, { collide: false, shadow: false });
+  add(hx + 1.1, 2.18, hd / 2 + 0.05, 1.2, 0.12, 0.1, M.metalDark, { collide: false, shadow: false });
+  add(hx + 1.1, 0.03, hd / 2 + 0.55, 1.6, 0.06, 1.0, M.concrete, { collide: false, shadow: false, tile: 1.6 });
+  // sign board on two posts beside the door, facing the road
+  add(hx - 0.2, 2.55, hd / 2 + 0.9, 2.2, 0.6, 0.1, M.wood, { collide: false, shadow: false, tile: 1.2 });
+  add(hx - 1.2, 1.75, hd / 2 + 0.9, 0.08, 1.5, 0.08, M.metalDark, { collide: false, shadow: false });
+  add(hx + 0.8, 1.75, hd / 2 + 0.9, 0.08, 1.5, 0.08, M.metalDark, { collide: false, shadow: false });
   // the gate stands on the road itself, not at the site origin: a post at the
   // shoulder, a beam hinged on it across the carriageway at waist height, and
   // a counterweight on the short end
@@ -272,8 +278,10 @@ function settlement({ add, M }) {
     const rb = add(hx, h + 0.5, hz + d * 0.25, w + 0.7, 0.14, d * 0.6, M.woodDark, { rotY: ry, rotX: -0.42, tile: 1.8 });
     if (ra) ra.rotation.order = 'YXZ';
     if (rb) rb.rotation.order = 'YXZ';
-    // window and crates against the wall
-    add(hx, 1.7, hz + d / 2 + 0.16, 1.2, 0.8, 0.08, M.glass, { rotY: ry, collide: false, shadow: false });
+    // window, doorway and a crate on the road-facing side
+    add(hx - 1.1, 1.7, hz + d / 2 + 0.16, 1.0, 0.8, 0.08, M.glass, { rotY: ry, collide: false, shadow: false });
+    add(hx + 1.0, 1.0, hz + d / 2 + 0.16, 1.1, 2.0, 0.1, M.woodDark, { rotY: ry, collide: false, shadow: false });
+    add(hx + 1.0, 0.04, hz + d / 2 + 0.7, 1.4, 0.08, 0.9, M.wood, { rotY: ry, collide: false, shadow: false, tile: 1.4 });
     crate(add, M, hx + 1.9, hz + d / 2 + 0.8, 0.8, ry);
   }
   // well in the middle: stone ring, posts, roof
@@ -436,12 +444,24 @@ function convoy({ add, M }) {
 }
 
 function rolled({ add, M }) {
-  // a truck on its side in the ditch, the bed facing the road as a wall
-  truck(add, M, 0, 0, 0.35, true);
-  // scattered load
-  crate(add, M, 2.4, 1.8, 0.9, 0.4);
-  crate(add, M, 3.2, 0.8, 0.7, -0.3);
-  crate(add, M, -2.2, 2.6, 0.8, 0.9);
-  barrel(add, M, 1.6, -2.4);
-  sandbagWall(add, M, -2.8, -1.4, 2.2, 0.2, 0.85);
+  // a truck on its side in the ditch: length along the road so the player sees
+  // the flank, wheels toward the road, roof and underside on top
+  const len = 5.8;
+  add(0, 1.15, 0, 2.4, 2.3, len, M.metalDark, { tile: 1.8 });
+  add(0, 1.05, -2.1, 2.3, 2.0, 2.2, M.woodDark, { tile: 1.6 });
+  add(1.18, 1.75, -2.1, 0.08, 0.7, 1.5, M.glass, { collide: false, shadow: false });
+  // wheels on the road-facing flank, one pair at each end
+  for (const wz of [-1.8, 1.7]) {
+    add(1.28, 0.95, wz, 0.34, 0.95, 0.95, M.metalDark, { collide: false, shadow: false, tile: 1.2 });
+    add(-1.28, 0.95, wz, 0.34, 0.95, 0.95, M.metalDark, { collide: false, shadow: false, tile: 1.2 });
+  }
+  // roof and underside on top, with an axle across
+  add(0, 2.38, 0, 2.2, 0.22, len - 0.4, M.metalDark, { collide: false, shadow: false, tile: 1.6 });
+  add(0, 2.58, 0, 2.4, 0.3, 0.3, M.metalDark, { collide: false, shadow: false, tile: 1.2 });
+  // spilled load around it
+  crate(add, M, 2.2, 2.4, 0.9, 0.4);
+  crate(add, M, 3.0, 1.4, 0.7, -0.3);
+  crate(add, M, -2.6, 2.2, 0.8, 0.9);
+  barrel(add, M, 2.0, -2.0);
+  sandbagWall(add, M, -2.4, -2.4, 2.2, 0.2, 0.85);
 }
