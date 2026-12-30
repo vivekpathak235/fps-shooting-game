@@ -4,6 +4,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { clamp, lerp, smoothstep, makeNoise2D, fbm, mulberry32 } from './utils.js';
 import { reliefAt, tintAt, treeDensityAt } from './regions.js';
 import { RoadNetwork, createRoadMeshes, roadColliders } from './roads.js';
+import { SITES, buildSites } from './sites.js';
 
 const BASE = import.meta.env.BASE_URL || './';
 const MAP = 400;
@@ -366,6 +367,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     { x: 60, z: 62, r: 18 }, // open field
     { x: 0, z: -70, r: 16 }, // south checkpoint
   ];
+  // flat ground under every combat location, so nothing is built on a slope
+  for (const site of SITES) pads.push({ x: site.x, z: site.z, r: site.pad });
   for (const p of pads) p.h = rawHeight(p.x, p.z);
 
   function terrainBase(x, z) {
@@ -1383,6 +1386,11 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   fence(-14, -80, -14, -62, 4);
 
   // -------------------------------------------------------------------------
+  // -------------------------------------------------------------------------
+  // combat locations
+  // -------------------------------------------------------------------------
+  const sites = buildSites({ box, M, ground: heightAt });
+
   // static batching: fold every non-instanced prop into one mesh per material
   // per 48 m cell, so a bigger map does not mean hundreds more draw calls
   // -------------------------------------------------------------------------
@@ -1650,6 +1658,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     terrainHeight: heightAt,
     terrainBase,
     roads,
+    sites,
     terrainColorAt,
     treeDensityAt,
     terrainMaterial: M.grass,
