@@ -1,0 +1,112 @@
+import puppeteer from 'puppeteer-core';
+const URL = process.env.URL || 'http://localhost:4173/';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail) => {
+  results.push({ name, ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`);
+};
+
+const browser = await puppeteer.launch({
+  executablePath: '/usr/bin/google-chrome',
+  headless: true,
+  args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'],
+});
+const page = await browser.newPage();
+await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const errs = [];
+page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+page.on('pageerror', (e) => errs.push(e.message));
+await page.goto(URL + '?touch=1&nofs=1', { waitUntil: 'networkidle2', timeout: 60000 });
+await page.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 });
+await page.click('#start');
+await sleep(800);
+
+const client = await page.createCDPSession();
+const rects = await page.evaluate(() => {
+  const c = (id) => {
+    const b = document.getElementById(id).getBoundingClientRect();
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, left: b.left, right: b.right };
+  };
+  return { fire: c('btnFire'), stick: c('stick'), swap: c('btnSwap') };
+});
+const touch = (type, pts) =>
+  client.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 8, radiusY: 8, force: 1 })),
+  });
+const sim = (s) => page.evaluate((sec) => window.__fps.simulate(sec), s);
+const st = () =>
+  page.evaluate(() => {
+    const s = window.__fps.state();
+    return {
+      shots: s.shots, yaw: s.yaw, pitch: s.pitch, pos: s.pos, mag: s.mag,
+      firing: window.__fps.input.firing,
+      firePointer: window.__fps.input._firePointer,
+      lookPointer: window.__fps.input._lookPointer,
+      move: { ...window.__fps.input.move },
+    };
+  });
+const resetAmmo = () =>
+  page.evaluate(() => {
+    const w = window.__fps.weapons;
+    for (const id of Object.keys(w.guns)) {
+      const g = w.guns[id];
+      g.state.mag = g.config.magSize;
+      g.state.reloading = false;
+      g.cooldown = 0;
+    }
+    w.switchTo('ak47');
+  });
+
+console.log('sensitivity', await page.evaluate(() => window.__fps.getSensitivity()));
+
+let c;
+// ---------- 5. nothing stuck after release ----------
+c = await st();
+await sim(0.6);
+const d = await st();
+check('5. nothing keeps firing after release', d.shots === c.shots && !d.firing && d.move.x === 0 && d.move.y === 0 && d.firePointer === null,
+  `shots ${c.shots} -> ${d.shots}, firing ${d.firing}, move ${JSON.stringify(d.move)}`);
+
+// ---------- 6. sensitivity ----------
+const sensOut = await page.evaluate(() => {
+  const before = window.__fps.getSensitivity();
+  window.__fps.setSensitivity(1.6);
+  const after = window.__fps.getSensitivity();
+  const stored = localStorage.getItem('fps.lookSensitivity');
+  window.__fps.setSensitivity(before);
+  return { before, after, stored };
+});
+check('6. look sensitivity is adjustable and saved', sensOut.after === 1.6 && sensOut.stored === '1.6', JSON.stringify(sensOut));
+
+// ---------- 7. SWAP button ----------
+const w1 = await page.evaluate(() => ({ id: window.__fps.weapons.activeId, hud: document.getElementById('weaponName').textContent }));
+await page.evaluate(() => window.__fps.weapons.switchTo('ak47'));
+await sleep(120);
+await touch('touchStart', [{ x: rects.swap.x, y: rects.swap.y, id: 1 }]);
+await sleep(80);
+await touch('touchEnd', []);
+await sleep(200);
+const w2 = await page.evaluate(() => ({ id: window.__fps.weapons.activeId, hud: document.getElementById('weaponName').textContent }));
+check('7. SWAP button changes weapon on touch', w2.id !== 'ak47' && w2.hud !== 'AK-47', `${w1.id} -> ${w2.id}, HUD "${w2.hud}"`);
+
+// ---------- 8. rifle fires automatically while FIRE is held ----------
+const akBurst = await page.evaluate(() => {
+  const w = window.__fps.weapons;
+  w.switchTo('ak47');
+  const g = w.guns.ak47;
+  g.state.mag = 30;
+  g.cooldown = 0;
+  const before = w.shots;
+  window.__fps.input.firing = true;
+  window.__fps.simulate(1.0);
+  window.__fps.input.firing = false;
+  return { shots: w.shots - before, mag: g.state.mag };
+});
+check('8. AK-47 auto-fires while FIRE is held', akBurst.shots >= 8 && akBurst.mag <= 22, `${akBurst.shots} rounds in 1 s, mag ${akBurst.mag}`);
+
+console.log('\nerrors:', errs.slice(0, 4));
+console.log(`${results.filter((r) => r.ok).length}/${results.length} touch checks passed`);
+await browser.close();
+process.exit(results.every((r) => r.ok) ? 0 : 1);

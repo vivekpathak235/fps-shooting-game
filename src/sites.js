@@ -18,16 +18,16 @@ import * as THREE from 'three';
 // x, z is the site origin; rotY turns the whole site. pad is the radius of
 // flat ground levelled under it, so nothing is built on a slope.
 export const SITES = [
-  { id: 'checkpoint-valley', name: 'Valley Checkpoint', kind: 'checkpoint', x: 46, z: 190, rotY: 0.06, pad: 20 },
-  { id: 'checkpoint-forest', name: 'Blackpine Checkpoint', kind: 'checkpoint', x: -236, z: -200, rotY: 0.6, pad: 18 },
-  { id: 'watchtower-crags', name: 'Crags Watchtower', kind: 'watchtower', x: -376, z: 108, rotY: -0.4, pad: 14 },
-  { id: 'camp-forest', name: 'Blackpine Camp', kind: 'camp', x: -366, z: -292, rotY: 0.9, pad: 20 },
-  { id: 'settlement-plains', name: 'Plains Settlement', kind: 'settlement', x: 374, z: 660, rotY: 0.3, pad: 26 },
-  { id: 'bunker-alpine', name: 'Alpine Bunker', kind: 'bunker', x: 276, z: -292, rotY: -0.5, pad: 16 },
-  { id: 'ruins-ridge', name: 'Ridgeline Ruins', kind: 'ruins', x: 596, z: 252, rotY: 0.7, pad: 22 },
-  { id: 'depot-ridge', name: 'Ridge Depot', kind: 'depot', x: 326, z: 122, rotY: -0.35, pad: 22 },
-  { id: 'convoy-crags', name: 'Abandoned Convoy', kind: 'convoy', x: -212, z: 84, rotY: 0.5, pad: 16 },
-  { id: 'rolled-plains', name: 'Rolled Truck', kind: 'rolled', x: 104, z: 128, rotY: 1.1, pad: 12 },
+  { id: 'checkpoint-valley', name: 'Valley Checkpoint', kind: 'checkpoint', x: 46, z: 190, rotY: 0.06, pad: 34 },
+  { id: 'checkpoint-forest', name: 'Blackpine Checkpoint', kind: 'checkpoint', x: -236, z: -200, rotY: 0.6, pad: 32 },
+  { id: 'watchtower-crags', name: 'Crags Watchtower', kind: 'watchtower', x: -376, z: 108, rotY: -0.4, pad: 30 },
+  { id: 'camp-forest', name: 'Blackpine Camp', kind: 'camp', x: -366, z: -292, rotY: 0.9, pad: 34 },
+  { id: 'settlement-plains', name: 'Plains Settlement', kind: 'settlement', x: 374, z: 660, rotY: 0.3, pad: 38 },
+  { id: 'bunker-alpine', name: 'Alpine Bunker', kind: 'bunker', x: 276, z: -292, rotY: -0.5, pad: 32 },
+  { id: 'ruins-ridge', name: 'Ridgeline Ruins', kind: 'ruins', x: 596, z: 252, rotY: 0.7, pad: 34 },
+  { id: 'depot-ridge', name: 'Ridge Depot', kind: 'depot', x: 326, z: 122, rotY: -0.35, pad: 34 },
+  { id: 'convoy-crags', name: 'Abandoned Convoy', kind: 'convoy', x: -212, z: 84, rotY: 0.5, pad: 32 },
+  { id: 'rolled-plains', name: 'Rolled Truck', kind: 'rolled', x: 104, z: 128, rotY: 1.1, pad: 28 },
 ];
 
 export function buildSites(ctx) {
@@ -126,8 +126,14 @@ function checkpoint({ add, M }) {
   add(hx - hw / 2, hh / 2, 0, 0.28, hh, hd, M.concrete, { tile: 2.2 });
   add(hx + hw / 2, hh / 2, 0, 0.28, hh, hd, M.concrete, { tile: 2.2 });
   add(hx, hh + 0.14, 0, hw + 0.6, 0.28, hd + 0.6, M.concrete, { tile: 3, collide: false });
-  // window facing the road
-  add(hx - hw / 2 - 0.02, 1.85, 0, 0.1, 0.95, 1.8, M.glass, { collide: false, shadow: false });
+  // window and door on the road-facing side, so it reads as a manned post
+  add(hx - hw / 2 - 0.02, 1.85, -0.9, 0.1, 0.95, 1.5, M.glass, { collide: false, shadow: false });
+  add(hx - hw / 2 - 0.02, 1.05, 1.0, 0.12, 2.1, 1.0, M.metalDark, { collide: false, shadow: false });
+  add(hx - hw / 2 - 0.05, 2.18, 1.0, 0.1, 0.12, 1.2, M.metalDark, { collide: false, shadow: false });
+  // sign board over the door, on two posts
+  add(hx - hw / 2 - 0.5, 2.9, 1.0, 0.1, 0.6, 2.2, M.wood, { collide: false, shadow: false, tile: 1.2 });
+  add(hx - hw / 2 - 0.5, 2.55, 0.2, 0.08, 1.3, 0.08, M.metalDark, { collide: false, shadow: false });
+  add(hx - hw / 2 - 0.5, 2.55, 1.8, 0.08, 1.3, 0.08, M.metalDark, { collide: false, shadow: false });
   // gate arm, raised: a post on the shoulder and the arm up over the road
   add(-6.2, 1.5, 0, 0.22, 3, 0.22, M.metalDark, { tile: 1 });
   add(-6.2, 3.4, 1.6, 0.16, 0.16, 3.6, M.metal, { rotY: 0.35, collide: false, shadow: false });

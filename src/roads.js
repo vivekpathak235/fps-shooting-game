@@ -38,7 +38,7 @@ export const ROUTES = [
     maxGrade: 0.1,
     blur: 10,
     cut: 6,
-    shoulder: 13,
+    shoulder: 24,
     pts: [
       [16, 74], [26, 128], [30, 190], [20, 262], [6, 336], [-4, 414],
       [-4, 494], [14, 578], [44, 662], [78, 748], [106, 838], [128, 924], [140, 1000],
@@ -52,7 +52,7 @@ export const ROUTES = [
     maxGrade: 0.15,
     blur: 10,
     cut: 7,
-    shoulder: 13,
+    shoulder: 26,
     pts: [
       [78, -6], [160, 20], [250, 60], [340, 110], [430, 160], [520, 205],
       [610, 240], [690, 265], [750, 280],
@@ -66,7 +66,7 @@ export const ROUTES = [
     maxGrade: 0.16,
     blur: 8,
     cut: 6,
-    shoulder: 10,
+    shoulder: 22,
     // the track drops into a valley and crosses it on a viaduct
     bridges: [
       [
@@ -88,7 +88,7 @@ export const ROUTES = [
     maxGrade: 0.16,
     blur: 8,
     cut: 6,
-    shoulder: 10,
+    shoulder: 22,
     pts: [
       [-70, -64], [-126, -98], [-186, -142], [-250, -196], [-314, -250], [-380, -304],
       [-444, -356], [-506, -410], [-560, -472], [-596, -548], [-618, -632], [-630, -720], [-640, -840],
@@ -102,7 +102,7 @@ export const ROUTES = [
     maxGrade: 0.1,
     blur: 10,
     cut: 6,
-    shoulder: 13,
+    shoulder: 24,
     pts: [
       [58, 62], [104, 128], [148, 208], [190, 296], [236, 388], [286, 482],
       [338, 576], [392, 670], [448, 764], [506, 858], [566, 952], [628, 1046],
@@ -117,7 +117,7 @@ export const ROUTES = [
     maxGrade: 0.15,
     blur: 10,
     cut: 7,
-    shoulder: 12,
+    shoulder: 24,
     pts: [
       [0, -70], [56, -134], [120, -196], [190, -252], [262, -302], [334, -348],
       [400, -388], [458, -424], [510, -462],
@@ -134,7 +134,7 @@ export const ROUTES = [
     maxGrade: 0.42,
     blur: 4,
     cut: 4,
-    shoulder: 5,
+    shoulder: 8,
     bed: 0.55,
     pts: [
       [-640, -840], [-700, -760], [-740, -660], [-760, -560], [-742, -460], [-700, -370],
@@ -150,7 +150,7 @@ export const ROUTES = [
     maxGrade: 0.42,
     blur: 4,
     cut: 4,
-    shoulder: 5,
+    shoulder: 8,
     bed: 0.55,
     pts: [
       [140, 1000], [220, 1040], [310, 1080], [400, 1120], [490, 1160], [580, 1200],
@@ -166,7 +166,7 @@ export const ROUTES = [
     maxGrade: 0.45,
     blur: 4,
     cut: 4,
-    shoulder: 5,
+    shoulder: 8,
     bed: 0.55,
     pts: [
       [510, -462], [560, -530], [610, -600], [660, -660], [720, -720], [790, -780],
@@ -182,7 +182,7 @@ export const ROUTES = [
     maxGrade: 0.45,
     blur: 4,
     cut: 4,
-    shoulder: 5,
+    shoulder: 8,
     bed: 0.55,
     pts: [
       [750, 280], [810, 300], [880, 320], [950, 340], [1020, 360], [1090, 390], [1160, 420], [1180, 430],
