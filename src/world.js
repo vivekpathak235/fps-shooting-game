@@ -344,6 +344,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     ['roofUnder', 'woodDark', 0x6b5847],
     ['metalUnder', 'metal', 0x565b61],
     ['concreteUnder', 'concrete', 0x59544d],
+    ['interior', 'road', 0x8b8377],
   ]) {
     const m = M[from].clone();
     m.emissive = new THREE.Color(tint);
