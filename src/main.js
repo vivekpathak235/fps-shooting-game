@@ -589,7 +589,12 @@ function start() {
   setTimeout(() => hintEl.classList.add('hide'), 7000);
   // the readout is only useful if he knows it is there: one line, then gone
   if (perfHintEl) {
-    perfHintEl.textContent = isMobile ? 'tap FPS for performance and quality' : 'press P for performance and quality';
+    // narrow phones clamp the pill's width, so the short form is used there
+    // rather than letting the text end in an ellipsis
+    const narrow = window.innerWidth < 400;
+    perfHintEl.textContent = isMobile
+      ? (narrow ? 'tap FPS for quality' : 'tap FPS for performance and quality')
+      : 'press P for performance and quality';
     perfHintEl.classList.add('on');
     setTimeout(() => perfHintEl.classList.remove('on'), 9000);
   }
