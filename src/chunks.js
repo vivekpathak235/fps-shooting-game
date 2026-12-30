@@ -39,6 +39,9 @@ export class ChunkTerrain {
     // out a tree or a trunk still reads as itself
     this.caps = opts.caps || { rock: 5000, bush: 9000, tree: 2600 };
     this.treeFar = opts.treeFar || 340;
+    // where fallen trunks put their colliders; the boxes are marked so they can
+    // be swapped out whenever the props are rebuilt
+    this.colliderSink = opts.colliders || null;
     this.trunkFar = opts.trunkFar || 165;
 
     this.propGeo = opts.propGeo || null;
@@ -407,6 +410,13 @@ export class ChunkTerrain {
     const stump = this.props[5];
     let logs = 0;
     let stumps = 0;
+    // drop the boxes the previous rebuild added, so walking away and back does
+    // not stack them up
+    if (this.colliderSink) {
+      for (let i = this.colliderSink.length - 1; i >= 0; i--) {
+        if (this.colliderSink[i]._log) this.colliderSink.splice(i, 1);
+      }
+    }
     if (log && stump && this.treeDensity) {
       for (const c of order) {
         const bx = this.bandAt(c.kx);
@@ -434,14 +444,28 @@ export class ChunkTerrain {
           const d = this.treeDensity(x, z, y, slope);
           if (rnd() > d * 1.6) continue;
           const len = 3.0 + rnd() * 5.0;
+          const yaw = rnd() * Math.PI * 2;
           pos.set(x, y - 0.06, z);
-          q.setFromEuler(new THREE.Euler(0, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.14, 'YXZ'));
+          q.setFromEuler(new THREE.Euler(0, yaw, (rnd() - 0.5) * 0.14, 'YXZ'));
           sc.set(len, 0.7 + rnd() * 0.5, 0.7 + rnd() * 0.5);
           m.compose(pos, q, sc);
           log.setMatrixAt(logs, m);
-          col.setHSL(0.09 + rnd() * 0.04, 0.16 + rnd() * 0.12, 0.16 + rnd() * 0.1);
+          // a warm bark tone: the vertex tint darkens the underside, this keeps
+          // the sunlit top from going to black
+          col.setHSL(0.09 + rnd() * 0.04, 0.2 + rnd() * 0.12, 0.44 + rnd() * 0.12);
           log.setColorAt(logs, col);
           logs++;
+          // a trunk this thick is solid: a box the player walks around, not through
+          if (this.colliderSink) {
+            const hx = Math.abs(Math.cos(yaw)) * len * 0.5 + 0.5;
+            const hz = Math.abs(Math.sin(yaw)) * len * 0.5 + 0.5;
+            const box = new THREE.Box3(
+              new THREE.Vector3(x - hx, y - 0.3, z - hz),
+              new THREE.Vector3(x + hx, y + 1.05, z + hz)
+            );
+            box._log = true;
+            this.colliderSink.push(box);
+          }
           // a stump where the tree came down, sometimes
           if (rnd() < 0.5 && stumps < 900) {
             pos.set(x + (rnd() - 0.5) * 2, y - 0.05, z + (rnd() - 0.5) * 2);

@@ -150,6 +150,7 @@ async function main() {
     caps: Q.caps,
     treeFar: Q.treeFar,
     trunkFar: Q.trunkFar,
+    colliders: world.colliders,
     limit: world.bounds - 8,
   });
   if (scene.fog) scene.fog.density = Q.fog;

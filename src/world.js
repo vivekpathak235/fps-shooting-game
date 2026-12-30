@@ -1099,18 +1099,36 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // floor costs two draw calls.
   const logGeo = (() => {
     const parts = [];
-    const trunk = new THREE.CylinderGeometry(0.26, 0.34, 1, 7, 1);
+    // a fallen pine is about as thick as the pine was: this one is 0.9 m
+    // through, so it reads as a tree that fell rather than a dropped stick
+    const trunk = new THREE.CylinderGeometry(0.44, 0.56, 1, 8, 1);
     trunk.rotateZ(Math.PI / 2); // lie it down along x
-    trunk.translate(0, 0.32, 0);
+    trunk.translate(0, 0.5, 0);
     parts.push(trunk);
-    const plate = new THREE.CircleGeometry(0.55, 8);
+    // the root plate: the widest, most recognisable part of a windthrown tree
+    const plate = new THREE.CircleGeometry(1.15, 10);
     plate.rotateY(Math.PI / 2);
-    plate.translate(-0.52, 0.36, 0);
+    plate.translate(-0.55, 0.55, 0);
     parts.push(plate);
     const g = mergeGeometries(parts);
     g.computeVertexNormals();
+    // the upper faces catch the sun and the underside stays in shadow, the way
+    // a lying trunk reads: a vertex tint from the normal's up component
+    const nrm = g.attributes.normal;
+    const cnt = nrm.count;
+    const vc = new Float32Array(cnt * 3);
+    for (let i = 0; i < cnt; i++) {
+      const up = Math.max(0, nrm.getY(i));
+      const f = 0.5 + 0.75 * up;
+      vc[i * 3] = f;
+      vc[i * 3 + 1] = f;
+      vc[i * 3 + 2] = f;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(vc, 3));
     return g;
   })();
+  const logMat = M.bark.clone();
+  logMat.vertexColors = true;
   const stumpGeo = (() => {
     const g = new THREE.CylinderGeometry(0.34, 0.44, 0.7, 7, 1);
     g.translate(0, 0.35, 0);
@@ -1726,7 +1744,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     treeDensityAt,
     terrainMaterial: M.grass,
     propGeo: { rock: rockGeo, tuft: bladeGeo, pine: pineGeo, trunk: trunkGeo, leaf: leafGeo, log: logGeo, stump: stumpGeo },
-    propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark, log: M.bark, stump: M.bark },
+    propMat: { rock: M.rockLow, tuft: M.grassTuft, pine: M.pine, bark: M.bark, log: logMat, stump: M.bark },
     detailExtent: DETAIL,
     groundHeightAt,
     setStreamSurface,
