@@ -71,6 +71,17 @@
   #ammo .sep{opacity:.45;font-size:20px}
   #ammoRes{font-size:16px;opacity:.6}
   #ammo.low #ammoMag{color:#ff6a55}
+  #btnMute{
+    position:absolute;right:calc(56px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));
+    width:34px;height:34px;border-radius:10px;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,14,18,.34);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(4px);
+    color:rgba(255,255,255,.72);cursor:pointer;padding:0;-webkit-appearance:none;
+  }
+  #btnMute:active{background:rgba(255,255,255,.18)}
+  #btnMute svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #btnMute svg path:first-child{fill:currentColor;stroke:none}
+  #btnMute.muted{color:#ff6a55}
+  #btnMute.muted #muteWaves{opacity:.18}
   #btnFullscreen{
     position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));
     width:34px;height:34px;border-radius:10px;pointer-events:auto;display:flex;align-items:center;justify-content:center;
@@ -260,7 +271,7 @@
   body.touch #carRpmWrap{width:110px}
   body.touch #carView{top:calc(72px + env(safe-area-inset-top))}
 </style>
-  <script type="module" crossorigin src="./assets/index-CJYQncv5.js"></script>
+  <script type="module" crossorigin src="./assets/index-Pt04u_p2.js"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -280,6 +291,9 @@
     </div>
     <div id="ammo"><span id="ammoMag">30</span><span class="sep">/</span><span id="ammoRes">∞</span></div>
     <div id="weaponName">AK-47</div>
+    <button id="btnMute" aria-label="Mute sound" title="Mute">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="muteWaves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    </button>
     <button id="btnFullscreen" aria-label="Toggle fullscreen" title="Fullscreen">
       <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
     </button>

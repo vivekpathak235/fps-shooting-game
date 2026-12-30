@@ -20,6 +20,7 @@ const ammoEl = document.getElementById('ammo');
 const ammoMagEl = document.getElementById('ammoMag');
 const weaponNameEl = document.getElementById('weaponName');
 const fsBtn = document.getElementById('btnFullscreen');
+const muteBtn = document.getElementById('btnMute');
 const ammoResEl = document.getElementById('ammoRes');
 const fpsEl = document.getElementById('fps');
 const reloadEl = document.getElementById('reload');
@@ -104,6 +105,7 @@ let fpsValue = 0;
 let lowFpsTicks = 0;
 let lastCalls = 0;
 let slowTicks = 0;
+let ambientTimer = 0;
 let lastTris = 0;
 let postDropped = false;
 let hudTimer = 0;
@@ -227,6 +229,7 @@ async function main() {
         roads: world.roads ? world.roads.stats() : null,
         water: world.water ? world.water.stats() : null,
         sky: sky ? sky.stats() : null,
+        audio: audio.ambienceState(),
         vehicle: vehicle ? vehicle.state() : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
@@ -273,7 +276,18 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
-    if (sky) sky.update(camera, camera.far);
+        if (sky) sky.update(camera, camera.far);
+        // ambience follows where he is: how open and high the ground is, how
+        // much forest is around him, and how close the water is
+        ambientTimer += step;
+    if (ambientTimer > 0.15) {
+      const p = player.pos;
+      const forest = world.treeDensityAt ? world.treeDensityAt(p.x, p.z, p.y, 0) : 0;
+      const water = world.water ? world.water.proximity(p.x, p.z) : 0;
+      const exposure = Math.min(1, Math.max(0, (p.y - 30) / 220));
+      audio.updateAmbient(ambientTimer, { forest, water, exposure });
+      ambientTimer = 0;
+    }
       }
       return {
         shots: weapons ? weapons.shots : 0,
@@ -300,7 +314,18 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
-    if (sky) sky.update(camera, camera.far);
+        if (sky) sky.update(camera, camera.far);
+        // ambience follows where he is: how open and high the ground is, how
+        // much forest is around him, and how close the water is
+        ambientTimer += step;
+    if (ambientTimer > 0.15) {
+      const p = player.pos;
+      const forest = world.treeDensityAt ? world.treeDensityAt(p.x, p.z, p.y, 0) : 0;
+      const water = world.water ? world.water.proximity(p.x, p.z) : 0;
+      const exposure = Math.min(1, Math.max(0, (p.y - 30) / 220));
+      audio.updateAmbient(ambientTimer, { forest, water, exposure });
+      ambientTimer = 0;
+    }
       }
       if (post) post.render(scene, camera, weapons.scene, weapons.camera, step);
       else {
@@ -396,6 +421,13 @@ async function main() {
     },
     get input() {
       return input;
+    },
+    toggleMute() {
+      return audio.toggleMute();
+    },
+    setMuted(m) {
+      audio.setMuted(m);
+      return audio.ambienceState();
     },
     setSkyClamp(r, g, b) {
       if (sky) sky.setClampMul(r, g, b);
@@ -539,6 +571,17 @@ function loop(now) {
     world.update(dt, player.pos);
     if (chunks) chunks.update(player.pos);
     if (sky) sky.update(camera, camera.far);
+    // ambience follows where he is: how open and high the ground is, how much
+    // forest is around him, and how close the water is
+    ambientTimer += dt;
+    if (ambientTimer > 0.15) {
+      const p = player.pos;
+      const forest = world.treeDensityAt ? world.treeDensityAt(p.x, p.z, p.y, 0) : 0;
+      const water = world.water ? world.water.proximity(p.x, p.z) : 0;
+      const exposure = Math.min(1, Math.max(0, (p.y - 30) / 220));
+      audio.updateAmbient(ambientTimer, { forest, water, exposure });
+      ambientTimer = 0;
+    }
   }
   updateHud(dt);
 
@@ -581,6 +624,14 @@ function tryAutoFullscreen() {
 
 function start() {
   audio.init();
+  // ambience starts with the same gesture that unlocks the context, never
+  // before it, and the mute choice is remembered
+  try {
+    if (localStorage.getItem('fps.muted') === '1') audio.setMuted(true);
+  } catch (e) {
+    /* private mode */
+  }
+  audio.startAmbience();
   overlay.classList.add('hide');
   running = true;
   if (enemies && !enemies.started) enemies.start(player);
@@ -711,6 +762,17 @@ window.addEventListener('keydown', (e) => {
     setPerf(!perfOn);
   }
 });
+
+if (muteBtn) {
+  const paint = () => muteBtn.classList.toggle('muted', !!audio.muted);
+  paint();
+  muteBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.toggleMute();
+    paint();
+  });
+}
 
 if (fsBtn) {
   if (!fsEnabled()) {

@@ -56,6 +56,26 @@ export class AudioFX {
     out.gain.value = P.out;
     out.connect(this.master);
 
+    // the shot comes back off the ground and the trees a moment later: a
+    // low-passed copy, louder in the forest and in the valley than on open
+    // rock, which is what makes a place sound like a place
+    {
+      const space = this.amb ? 0.5 + 0.5 * this.amb.levels.forest + 0.3 * (1 - this.amb.levels.wind) : 0.6;
+      const echoGain = Math.min(0.4, 0.16 + 0.22 * space) * P.out;
+      const e = this._noiseSource(0.4);
+      const elp = this.ctx.createBiquadFilter();
+      elp.type = 'lowpass';
+      elp.frequency.value = 620 + 260 * Math.random();
+      const eg = this.ctx.createGain();
+      const et = t + 0.15 + Math.random() * 0.05;
+      eg.gain.setValueAtTime(0.0001, et);
+      eg.gain.exponentialRampToValueAtTime(echoGain, et + 0.02);
+      eg.gain.exponentialRampToValueAtTime(0.0004, et + 0.42);
+      e.connect(elp).connect(eg).connect(this.master);
+      e.start(et);
+      e.stop(et + 0.46);
+    }
+
     // crack
     const n1 = this._noiseSource(0.06);
     const bp = this.ctx.createBiquadFilter();
@@ -250,6 +270,136 @@ export class AudioFX {
     osc.start(t);
     osc.stop(t + 0.18);
     this.step('hard');
+  }
+
+  // -------------------------------------------------------------------------
+  // ambience: three long-lived beds (wind, forest air, water) and one-shot
+  // birds and insects. The beds are created once and only their gains and
+  // filters move, so the steady-state node count never grows however long he
+  // plays, and the one-shots are created and stopped like the gunshots.
+  // -------------------------------------------------------------------------
+  startAmbience() {
+    if (!this.ctx || this.amb || !this.enabled) return;
+    const ctx = this.ctx;
+    const bed = (type, freq, q) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = 0.0001;
+      src.connect(f);
+      f.connect(g);
+      g.connect(this.master);
+      src.start();
+      return { src, f, g };
+    };
+    this.amb = {
+      wind: bed('lowpass', 480, 0.6),
+      forest: bed('bandpass', 1400, 0.7),
+      water: bed('bandpass', 850, 0.9),
+      nextBird: 2.5,
+      nextInsect: 0.8,
+      t: 0,
+      levels: { wind: 0, forest: 0, water: 0 },
+      birds: 0,
+      insects: 0,
+    };
+  }
+
+  // s: { exposure 0..1 (how open and high the ground is), forest 0..1 (tree
+  // density here), water 0..1 (how close the river or pond is) }
+  updateAmbient(dt, s) {
+    if (!this.ctx || !this.amb || !this.enabled) return;
+    const a = this.amb;
+    const now = this._now();
+    a.t += dt;
+    const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    const wind = clamp01(0.08 + 0.4 * (s.exposure || 0) - 0.2 * (s.forest || 0));
+    const forest = clamp01(0.55 * (s.forest || 0));
+    const water = clamp01(0.9 * (s.water || 0));
+    // the wind breathes instead of hissing: two slow sines, not a new node
+    const gust = 0.75 + 0.25 * Math.sin(a.t * 0.37) * Math.sin(a.t * 0.11 + 1.7);
+    a.wind.g.gain.setTargetAtTime(0.0001 + wind * 0.1 * gust, now, 0.5);
+    a.wind.f.frequency.setTargetAtTime(320 + 520 * (s.exposure || 0) + 140 * gust, now, 0.6);
+    a.forest.g.gain.setTargetAtTime(0.0001 + forest * 0.045, now, 0.7);
+    a.water.g.gain.setTargetAtTime(0.0001 + water * 0.095, now, 0.35);
+    a.water.f.frequency.setTargetAtTime(700 + 520 * water, now, 0.4);
+    a.levels = { wind: +wind.toFixed(2), forest: +forest.toFixed(2), water: +water.toFixed(2) };
+    if ((s.forest || 0) > 0.25 && a.t > a.nextBird) {
+      this._bird();
+      a.birds++;
+      a.nextBird = a.t + 2.5 + Math.random() * 6;
+    }
+    if ((s.forest || 0) > 0.4 && a.t > a.nextInsect) {
+      this._insect();
+      a.insects++;
+      a.nextInsect = a.t + 0.5 + Math.random() * 1.5;
+    }
+  }
+
+  _bird() {
+    const ctx = this.ctx;
+    const t = this._now();
+    const notes = 2 + Math.floor(Math.random() * 2);
+    const out = ctx.createGain();
+    out.gain.value = 0.09 + Math.random() * 0.05;
+    out.connect(this.master);
+    for (let i = 0; i < notes; i++) {
+      const at = t + i * (0.11 + Math.random() * 0.07);
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      const base = 2100 + Math.random() * 1400;
+      osc.frequency.setValueAtTime(base, at);
+      osc.frequency.exponentialRampToValueAtTime(base * (0.7 + Math.random() * 0.7), at + 0.09);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.8, at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0004, at + 0.1);
+      osc.connect(g).connect(out);
+      osc.start(at);
+      osc.stop(at + 0.12);
+    }
+  }
+
+  _insect() {
+    const ctx = this.ctx;
+    const t = this._now();
+    const n = this._noiseSource(0.09);
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 4200 + Math.random() * 2200;
+    bp.Q.value = 6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.035, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0002, t + 0.08);
+    n.connect(bp).connect(g).connect(this.master);
+    n.start(t);
+    n.stop(t + 0.1);
+  }
+
+  ambienceState() {
+    if (!this.amb) return null;
+    return { levels: this.amb.levels, birds: this.amb.birds, insects: this.amb.insects, muted: !!this.muted, nodes: 9, context: this.ctx ? this.ctx.state : null };
+  }
+
+  setMuted(m) {
+    this.muted = !!m;
+    try {
+      localStorage.setItem('fps.muted', this.muted ? '1' : '0');
+    } catch (e) {
+      /* private mode */
+    }
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this._now(), 0.05);
+  }
+
+  toggleMute() {
+    this.setMuted(!this.muted);
+    return this.muted;
   }
 }
 

@@ -230,6 +230,17 @@ export class WaterSystem {
     return best;
   }
 
+  // How close water is, 0 far away to 1 at the edge. Used by the ambience to
+  // bring the river up as he walks toward it.
+  proximity(x, z) {
+    let d = Infinity;
+    const n = this._nearest(x, z);
+    if (n) d = Math.max(0, n.dist - RIVER.width * 0.5);
+    for (const lk of this.lakes) d = Math.min(d, Math.max(0, Math.hypot(x - lk.x, z - lk.z) - lk.r));
+    if (!isFinite(d)) return 0;
+    return Math.max(0, 1 - d / 70);
+  }
+
   // Water surface height at a point, or null when there is no water there.
   surfaceAt(x, z) {
     const n = this._nearest(x, z);
