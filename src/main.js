@@ -6,6 +6,7 @@ import { Input } from './input.js';
 import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
 import { PostFX } from './post.js';
+import { autoQuality, savedQuality, saveQuality, qualityFor, QUALITY_IDS } from './quality.js';
 import { ChunkTerrain } from './chunks.js';
 import { Vehicle } from './vehicle.js';
 
@@ -25,6 +26,12 @@ const hintEl = document.getElementById('hint');
 const crosshair = document.getElementById('crosshair');
 const reddot = document.getElementById('reddot');
 const hitmark = document.getElementById('hitmark');
+const perfEl = document.getElementById('perf');
+const perfFps = document.getElementById('perfFps');
+const perfCalls = document.getElementById('perfCalls');
+const perfTris = document.getElementById('perfTris');
+const perfChunks = document.getElementById('perfChunks');
+const perfQual = document.getElementById('perfQual');
 
 const errors = [];
 window.addEventListener('error', (e) => {
@@ -41,15 +48,21 @@ const isMobile =
   'ontouchstart' in window ||
   new URLSearchParams(location.search).has('touch');
 
+// Graphics quality. A stored choice wins; otherwise the device hints decide,
+// which is what a phone gets. Every level moves the same set of knobs, so the
+// player can raise or lower it from the performance panel without a reload.
+let qualityId = savedQuality() || autoQuality(isMobile);
+let Q = qualityFor(qualityId);
+
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: !isMobile,
   powerPreference: 'high-performance',
   stencil: false,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = Q.shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
@@ -58,13 +71,14 @@ renderer.autoClear = false;
 let post = null;
 try {
   post = new PostFX(renderer);
+  post.enabled = Q.post;
 } catch (e) {
   post = null;
   console.warn('post-processing unavailable', e);
 }
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.06, 420);
+const camera = new THREE.PerspectiveCamera(76, window.innerWidth / window.innerHeight, 0.06, Q.far);
 camera.rotation.order = 'YXZ';
 
 const input = new Input(canvas);
@@ -83,6 +97,8 @@ let fpsAccum = 0;
 let fpsFrames = 0;
 let fpsValue = 0;
 let lowFpsTicks = 0;
+let lastCalls = 0;
+let lastTris = 0;
 let postDropped = false;
 let hudTimer = 0;
 let hitmarkT = 0;
@@ -124,9 +140,13 @@ async function main() {
     material: world.terrainMaterial,
     propGeo: world.propGeo,
     propMat: world.propMat,
-    radius: 4,
+    radius: Q.chunkRadius,
+    caps: Q.caps,
+    treeFar: Q.treeFar,
+    trunkFar: Q.trunkFar,
     limit: world.bounds - 8,
   });
+  if (scene.fog) scene.fog.density = Q.fog;
   // the player walks on the drawn streamed surface, not the analytic height
   world.setStreamSurface((x, z) => chunks.surfaceAt(x, z));
   chunks.update({ x: world.spawn.x, z: world.spawn.z });
@@ -358,6 +378,17 @@ async function main() {
     get input() {
       return input;
     },
+    setQuality(id) {
+      applyQuality(id);
+      return { quality: qualityId, label: Q.label, caps: Q.caps, radius: Q.chunkRadius, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled, far: camera.far, post: post ? post.enabled : false };
+    },
+    quality() {
+      return { id: qualityId, label: Q.label, caps: Q.caps, radius: Q.chunkRadius, treeFar: Q.treeFar, trunkFar: Q.trunkFar, pixelRatio: renderer.getPixelRatio(), shadows: renderer.shadowMap.enabled, far: camera.far, fog: scene.fog ? scene.fog.density : null, post: post ? post.enabled : false, perfOn };
+    },
+    setPerf(on) {
+      setPerf(on);
+      return perfOn;
+    },
     setSensitivity(v) {
       return input.setSensitivity(v);
     },
@@ -420,6 +451,13 @@ function updateHud(dt) {
     hudTimer = 0;
     fpsValue = Math.round(fpsAccum / Math.max(1, fpsFrames));
     fpsEl.textContent = `${fpsValue} FPS`;
+    if (perfOn && perfEl) {
+      perfFps.textContent = String(fpsValue);
+      perfCalls.textContent = String(lastCalls);
+      perfTris.textContent = lastTris > 9999 ? `${Math.round(lastTris / 1000)}k` : String(lastTris);
+      perfChunks.textContent = chunks ? String(chunks.stats.chunks) : '--';
+      perfQual.textContent = Q.label;
+    }
     // if the phone cannot hold the post pass, drop it rather than stutter
     if (post && post.enabled && !postDropped && isMobile && running) {
       if (fpsValue > 0 && fpsValue < 26) lowFpsTicks++;
@@ -441,6 +479,10 @@ function loop(now) {
   const dt = Math.min(0.05, Math.max(0.0001, raw));
   fpsAccum += 1 / Math.max(0.0001, raw);
   fpsFrames++;
+  // the readout wants the whole frame - shadow pass, world, post - so the
+  // counters are reset here and read back in the HUD update
+  renderer.info.autoReset = false;
+  renderer.info.reset();
 
   if (running && player) {
     vehicle.tick(dt, player);
@@ -470,6 +512,9 @@ function loop(now) {
     renderer.clearDepth();
     renderer.render(weapons.scene, weapons.camera);
   }
+  // read back after the whole frame: shadow pass, world and post all counted
+  lastCalls = renderer.info.render.calls;
+  lastTris = renderer.info.render.triangles;
   requestAnimationFrame(loop);
 }
 
@@ -523,7 +568,7 @@ function resizeViewport() {
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio));
   renderer.setSize(w, h, false);
   if (post) post.setSize(w, h);
   if (weapons) weapons.setAspect(w / h);
@@ -547,6 +592,64 @@ function syncFsIcon() {
   fsBtn.title = fsElement() ? 'Exit fullscreen' : 'Fullscreen';
   fsBtn.setAttribute('aria-label', fsBtn.title);
 }
+// ---------- performance panel ----------
+// Off by default. It exists so a number can be read off the phone the game is
+// actually played on, instead of guessing from a desktop. Tapping the quality
+// row steps through the levels and stores the choice.
+let perfOn = false;
+function setPerf(on) {
+  perfOn = !!on;
+  if (perfEl) perfEl.classList.toggle('on', perfOn);
+}
+function applyQuality(id) {
+  if (!QUALITY_IDS.includes(id)) return;
+  qualityId = id;
+  Q = qualityFor(id);
+  saveQuality(id);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio));
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  if (post) post.setSize(window.innerWidth, window.innerHeight);
+  if (renderer.shadowMap.enabled !== Q.shadows) {
+    renderer.shadowMap.enabled = Q.shadows;
+    scene.traverse((o) => {
+      if (!o.material) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of list) m.needsUpdate = true;
+    });
+  }
+  camera.far = Q.far;
+  camera.updateProjectionMatrix();
+  if (scene.fog) scene.fog.density = Q.fog;
+  if (post) post.enabled = Q.post;
+  if (chunks) chunks.setQuality({ radius: Q.chunkRadius, caps: Q.caps, treeFar: Q.treeFar, trunkFar: Q.trunkFar });
+  if (perfQual) perfQual.textContent = Q.label;
+}
+if (fpsEl) {
+  fpsEl.style.pointerEvents = 'auto';
+  fpsEl.style.cursor = 'pointer';
+  fpsEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPerf(!perfOn);
+  });
+}
+if (perfQual) {
+  perfQual.style.pointerEvents = 'auto';
+  perfQual.style.cursor = 'pointer';
+  perfQual.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const i = QUALITY_IDS.indexOf(qualityId);
+    applyQuality(QUALITY_IDS[(i + 1) % QUALITY_IDS.length]);
+  });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'F3' || e.code === 'KeyP') {
+    if (e.repeat) return;
+    setPerf(!perfOn);
+  }
+});
+
 if (fsBtn) {
   if (!fsEnabled()) {
     fsBtn.style.display = 'none'; // browser has no fullscreen API (e.g. iPhone Safari)

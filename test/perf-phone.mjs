@@ -1,0 +1,43 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 412, height: 915, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+await p.goto((process.env.URL || 'http://localhost:4184/') + '?nofs=1&touch=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.evaluate(() => document.getElementById('start').click());
+await sleep(800);
+const info = await p.evaluate(() => {
+  const f = window.__fps;
+  f.setPos(0, 38);
+  f.look(0, -0.05);
+  f.simulate(1.5);
+  f.setPerf(true);
+  f.renderOnce();
+  const q = f.quality();
+  const box = document.getElementById('perf').getBoundingClientRect();
+  const fire = document.querySelector('#fire') || document.querySelector('.fire');
+  const fr = fire ? fire.getBoundingClientRect() : null;
+  return { q, box: { x: box.x, y: box.y, w: Math.round(box.width), h: Math.round(box.height) }, fire: fr ? { x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.width) } : null, panelText: document.getElementById('perf').innerText.replace(/\n/g, ' | ') };
+});
+await sleep(2500);
+await p.evaluate(() => { window.__fps.renderOnce(); });
+await sleep(1500);
+const panel2 = await p.evaluate(() => document.getElementById('perf').innerText.replace(/\n/g, ' | '));
+await p.screenshot({ path: '/downloads/perf-phone.png' });
+console.log('panel', panel2);
+// step the quality row with a real tap
+const box = await p.evaluate(() => { const r = document.getElementById('perfQual').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+await p.touchscreen.tap(box.x, box.y);
+await sleep(700);
+const after = await p.evaluate(() => {
+  const f = window.__fps;
+  f.simulate(1.0);
+  f.renderOnce();
+  const q = f.quality();
+  return { id: q.id, pr: q.pixelRatio, shadows: q.shadows, far: q.far, post: q.post, chunks: f.state().chunks.chunks, label: document.getElementById('perfQual').textContent, stored: localStorage.getItem('fps.quality') };
+});
+console.log(JSON.stringify({ info, after, errors: errs.slice(0, 3) }, null, 1));
+await b.close();

@@ -43,6 +43,17 @@
     font:600 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
     color:var(--hud-dim);letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.8)
   }
+  /* performance panel: off until the player taps the fps readout */
+  #perf{
+    position:absolute;left:14px;top:calc(30px + env(safe-area-inset-top));display:none;flex-direction:column;gap:2px;
+    font:600 10px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.82);
+    background:rgba(8,10,14,.5);border:1px solid rgba(255,255,255,.12);border-radius:8px;
+    padding:6px 8px;min-width:108px;pointer-events:none;backdrop-filter:blur(4px)
+  }
+  #perf.on{display:flex}
+  #perf div{display:flex;justify-content:space-between;gap:10px}
+  #perf span{opacity:.55;letter-spacing:.08em}
+  #perfQual{color:#ffd479;pointer-events:auto}
   #ammo{
     position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
     font:600 30px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;
@@ -249,6 +260,13 @@
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="reddot" aria-hidden="true"></div>
     <div id="fps">-- FPS</div>
+    <div id="perf">
+      <div><span>fps</span><b id="perfFps">--</b></div>
+      <div><span>calls</span><b id="perfCalls">--</b></div>
+      <div><span>tris</span><b id="perfTris">--</b></div>
+      <div><span>chunks</span><b id="perfChunks">--</b></div>
+      <div><span>quality</span><b id="perfQual">--</b></div>
+    </div>
     <div id="ammo"><span id="ammoMag">30</span><span class="sep">/</span><span id="ammoRes">∞</span></div>
     <div id="weaponName">AK-47</div>
     <button id="btnFullscreen" aria-label="Toggle fullscreen" title="Fullscreen">

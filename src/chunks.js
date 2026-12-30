@@ -35,6 +35,11 @@ export class ChunkTerrain {
     this.bands.sort((a, b) => a.min - b.min);
     this.radius = opts.radius || 4;
     this.maxBuildsPerUpdate = opts.maxBuildsPerUpdate || 3;
+    // quality knobs: how many instanced props are worth a matrix, and how far
+    // out a tree or a trunk still reads as itself
+    this.caps = opts.caps || { rock: 5000, bush: 9000, tree: 2600 };
+    this.treeFar = opts.treeFar || 340;
+    this.trunkFar = opts.trunkFar || 165;
 
     this.propGeo = opts.propGeo || null;
     this.propMat = opts.propMat || null;
@@ -237,14 +242,28 @@ export class ChunkTerrain {
     this.group.add(pine);
     this.group.add(trunk);
     this.props = [rock, bush, pine, trunk];
+    // the pools stay at full size; quality only limits how much of them is
+    // filled, so changing quality never reallocates a buffer
     this.rockCap = 5000;
     this.bushCap = 9000;
     this.treeCap = 2600;
   }
 
+  setQuality(q) {
+    if (!q) return;
+    if (q.radius) this.radius = q.radius;
+    if (q.caps) this.caps = q.caps;
+    if (q.treeFar) this.treeFar = q.treeFar;
+    if (q.trunkFar) this.trunkFar = q.trunkFar;
+    this.propDirty = true;
+  }
+
   rebuildProps() {
     this.ensureProps();
     if (!this.props.length) return;
+    const rockCap = Math.min(this.rockCap, this.caps.rock);
+    const bushCap = Math.min(this.bushCap, this.caps.bush);
+    const treeCap = Math.min(this.treeCap, this.caps.tree);
     const rock = this.props[0];
     const bush = this.props[1];
     const pine = this.props[2];
@@ -274,7 +293,7 @@ export class ChunkTerrain {
       const f = Math.max(0, 1.5 - cd / 220);
       const nRocks = Math.round(area * f * (120 + rnd() * 80));
       const nBush = Math.round(area * f * (320 + rnd() * 220));
-      for (let i = 0; i < nRocks && rocks < this.rockCap; i++) {
+      for (let i = 0; i < nRocks && rocks < rockCap; i++) {
         const x = bx.min + rnd() * (bx.max - bx.min);
         const z = bz.min + rnd() * (bz.max - bz.min);
         const near = this.nearFactor(x, z);
@@ -291,7 +310,7 @@ export class ChunkTerrain {
         rock.setColorAt(rocks, col);
         rocks++;
       }
-      for (let i = 0; i < nBush && bushes < this.bushCap; i++) {
+      for (let i = 0; i < nBush && bushes < bushCap; i++) {
         const x = bx.min + rnd() * (bx.max - bx.min);
         const z = bz.min + rnd() * (bz.max - bz.min);
         const near = this.nearFactor(x, z);
@@ -318,14 +337,15 @@ export class ChunkTerrain {
 
     // trees, second pass so they are not competing with the ground scatter
     if (this.treeDensity && this.props[2]) {
+      let trunks = 0;
       for (const c of order) {
-        if (trees >= this.treeCap) break;
+        if (trees >= treeCap) break;
         const bx = this.bandAt(c.kx);
         const bz = this.bandAt(c.kz);
         const cx = (bx.min + bx.max) / 2;
         const cz = (bz.min + bz.max) / 2;
         const cd = Math.hypot(cx - (this._cx || 0), cz - (this._cz || 0));
-        if (cd > 340) continue; // beyond the fog, a forest is not worth a matrix
+        if (cd > this.treeFar) continue; // beyond the fog, a forest is not worth a matrix
         let seed = ((c.kx + 91) * 83492791) ^ ((c.kz + 173) * 2971215073);
         const rnd = () => {
           seed = (seed * 1664525 + 1013904223) & 0x7fffffff;
@@ -334,7 +354,7 @@ export class ChunkTerrain {
         const area = ((bx.max - bx.min) * (bz.max - bz.min)) / 15625;
         const f = Math.max(0.15, 1.5 - cd / 300);
         const n = Math.round(area * f * 90);
-        for (let i = 0; i < n && trees < this.treeCap; i++) {
+        for (let i = 0; i < n && trees < treeCap; i++) {
           const x = bx.min + rnd() * (bx.max - bx.min);
           const z = bz.min + rnd() * (bz.max - bz.min);
           if (this.roadAt && this.roadAt(x, z)) continue;
@@ -350,14 +370,19 @@ export class ChunkTerrain {
           sc.set(s2 * (0.85 + rnd() * 0.3), s2, s2 * (0.85 + rnd() * 0.3));
           m.compose(pos, q, sc);
           pine.setMatrixAt(trees, m);
-          trunk.setMatrixAt(trees, m);
+          // a trunk is 80 triangles and reads as nothing past a short distance,
+          // so only the near trees pay for one
+          if (Math.hypot(x - (this._cx || 0), z - (this._cz || 0)) < this.trunkFar) {
+            trunk.setMatrixAt(trunks, m);
+            trunks++;
+          }
           col.setHSL(0.27 + rnd() * 0.05, 0.28 + rnd() * 0.18, 0.17 + rnd() * 0.1);
           pine.setColorAt(trees, col);
           trees++;
         }
       }
       pine.count = trees;
-      trunk.count = trees;
+      trunk.count = trunks;
       pine.instanceMatrix.needsUpdate = true;
       trunk.instanceMatrix.needsUpdate = true;
       if (pine.instanceColor) pine.instanceColor.needsUpdate = true;
