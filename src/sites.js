@@ -386,8 +386,19 @@ function depot({ add, M }) {
   add(-(doorW / 2 + sideW / 2), h / 2, d / 2, sideW, h, 0.4, M.concrete, { tile: 2.6 });
   add(doorW / 2 + sideW / 2, h / 2, d / 2, sideW, h, 0.4, M.concrete, { tile: 2.6 });
   add(0, h - 0.6, d / 2, doorW, 1.2, 0.4, M.concrete, { tile: 2.6 });
-  // roller door, rolled up above the opening
-  add(0, h - 0.15, d / 2 + 0.3, doorW - 0.4, 0.6, 0.5, M.metal, { collide: false, tile: 1.4 });
+  // roller door: a steel frame round the opening, the drum rolled up at the
+  // top, and the shutter hanging below it in horizontal slats - without the
+  // slats and the frame it read as a metal bar across a hole
+  const fr = 0.22;
+  add(-doorW / 2 - fr / 2, h / 2, d / 2 + 0.24, fr, h, 0.26, M.metalDark, { tile: 1.2 });
+  add(doorW / 2 + fr / 2, h / 2, d / 2 + 0.24, fr, h, 0.26, M.metalDark, { tile: 1.2 });
+  add(0, h - 0.12, d / 2 + 0.24, doorW + fr * 2, 0.24, 0.28, M.metalDark, { tile: 1.2 });
+  add(0, h - 0.42, d / 2 + 0.3, doorW - 0.34, 0.5, 0.44, M.metal, { collide: false, tile: 1.4 });
+  // alternating tones so the slats read as ribs at a distance rather than one
+  // flat panel
+  for (let i = 0; i < 6; i++) {
+    add(0, h - 0.74 - i * 0.22, d / 2 + 0.3 + (i % 2 ? 0.02 : 0), doorW - 0.6, 0.17, 0.14, i % 2 ? M.metalDark : M.metal, { collide: false, tile: 1.0, shadow: false });
+  }
   // roof
   add(0, h + 0.18, 0, w + 1.0, 0.36, d + 1.0, M.metal, { collide: false, tile: 3 });
   // loading dock
