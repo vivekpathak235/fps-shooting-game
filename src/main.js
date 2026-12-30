@@ -271,7 +271,7 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
-    if (horizon && chunks) horizon.update(player.pos, chunks.radius * chunks.size + 24, camera.far);
+    if (horizon) horizon.update(player.pos, camera.far);
       }
       return {
         shots: weapons ? weapons.shots : 0,
@@ -298,7 +298,7 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
-    if (horizon && chunks) horizon.update(player.pos, chunks.radius * chunks.size + 24, camera.far);
+    if (horizon) horizon.update(player.pos, camera.far);
       }
       if (post) post.render(scene, camera, weapons.scene, weapons.camera, step);
       else {
@@ -528,7 +528,7 @@ function loop(now) {
     enemies.update(dt, player);
     world.update(dt, player.pos);
     if (chunks) chunks.update(player.pos);
-    if (horizon && chunks) horizon.update(player.pos, chunks.radius * chunks.size + 24, camera.far);
+    if (horizon) horizon.update(player.pos, camera.far);
   }
   updateHud(dt);
 
