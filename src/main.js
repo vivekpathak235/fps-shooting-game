@@ -27,6 +27,7 @@ const hintEl = document.getElementById('hint');
 const crosshair = document.getElementById('crosshair');
 const reddot = document.getElementById('reddot');
 const hitmark = document.getElementById('hitmark');
+const perfHintEl = document.getElementById('perfHint');
 const perfEl = document.getElementById('perf');
 const perfFps = document.getElementById('perfFps');
 const perfCalls = document.getElementById('perfCalls');
@@ -586,6 +587,12 @@ function start() {
   if (!input.isTouch) input.lock();
   tryAutoFullscreen();
   setTimeout(() => hintEl.classList.add('hide'), 7000);
+  // the readout is only useful if he knows it is there: one line, then gone
+  if (perfHintEl) {
+    perfHintEl.textContent = isMobile ? 'tap FPS for performance and quality' : 'press P for performance and quality';
+    perfHintEl.classList.add('on');
+    setTimeout(() => perfHintEl.classList.remove('on'), 9000);
+  }
 }
 
 startBtn.addEventListener('click', (e) => {

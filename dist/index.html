@@ -43,6 +43,15 @@
     font:600 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
     color:var(--hud-dim);letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.8)
   }
+  /* one-line first-run tip, top centre, gone after a few seconds */
+  #perfHint{
+    position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);
+    font:500 11px/1.2 ui-sans-serif,system-ui;color:rgba(255,255,255,.72);
+    background:rgba(8,10,14,.42);border:1px solid rgba(255,255,255,.08);border-radius:999px;
+    padding:5px 11px;white-space:nowrap;backdrop-filter:blur(6px);opacity:0;transition:opacity .8s;
+    pointer-events:none;max-width:calc(100% - 180px);overflow:hidden;text-overflow:ellipsis
+  }
+  #perfHint.on{opacity:1}
   /* performance panel: off until the player taps the fps readout */
   #perf{
     position:absolute;left:14px;top:calc(30px + env(safe-area-inset-top));display:none;flex-direction:column;gap:2px;
@@ -251,7 +260,7 @@
   body.touch #carRpmWrap{width:110px}
   body.touch #carView{top:calc(72px + env(safe-area-inset-top))}
 </style>
-  <script type="module" crossorigin src="./assets/index-t-nHyL9d.js"></script>
+  <script type="module" crossorigin src="./assets/index-BuVvJlPY.js"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -261,6 +270,7 @@
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="reddot" aria-hidden="true"></div>
     <div id="fps">-- FPS</div>
+    <div id="perfHint">tap FPS for performance and quality</div>
     <div id="perf">
       <div><span>fps</span><b id="perfFps">--</b></div>
       <div><span>calls</span><b id="perfCalls">--</b></div>

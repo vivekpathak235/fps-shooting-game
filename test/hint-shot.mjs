@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 412, height: 915, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+await p.goto((process.env.URL || 'http://localhost:4184/') + '?nofs=1&touch=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.evaluate(() => document.getElementById('start').click());
+await sleep(1200);
+const info = await p.evaluate(() => {
+  const h = document.getElementById('perfHint');
+  const r = h.getBoundingClientRect();
+  const fire = document.getElementById('btnFire') || document.querySelector('#fire') || document.querySelector('.fire');
+  const fr = fire ? fire.getBoundingClientRect() : null;
+  return { text: h.textContent, box: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }, on: h.classList.contains('on'), fire: fr ? { x: Math.round(fr.x), y: Math.round(fr.y), w: Math.round(fr.width) } : null };
+});
+await p.screenshot({ path: '/downloads/hint-phone.png' });
+await sleep(9500);
+const gone = await p.evaluate(() => document.getElementById('perfHint').classList.contains('on'));
+console.log(JSON.stringify({ info, stillOnAfter10s: gone }));
+await b.close();
