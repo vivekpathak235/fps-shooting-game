@@ -1389,7 +1389,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // -------------------------------------------------------------------------
   // combat locations
   // -------------------------------------------------------------------------
-  const sites = buildSites({ box, M, ground: heightAt });
+  const sites = buildSites({ box, M, ground: heightAt, nearestRoad: (x, z) => roads.nearestRoad(x, z) });
 
   // static batching: fold every non-instanced prop into one mesh per material
   // per 48 m cell, so a bigger map does not mean hundreds more draw calls

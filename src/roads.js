@@ -517,6 +517,22 @@ export class RoadNetwork {
     return n.y;
   }
 
+  // Nearest road point to (x, z), with the road's direction there: used to
+  // stand things like a checkpoint gate on the road itself.
+  nearestRoad(x, z) {
+    const n = this._nearest(x, z);
+    if (!n) return null;
+    const r = n.route;
+    const a = r.samples[n.a];
+    const b = r.samples[n.b];
+    let dx = b[0] - a[0];
+    let dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    return { x: a[0] + (b[0] - a[0]) * n.t, z: a[1] + (b[1] - a[1]) * n.t, y: n.y, dir: [dx, dz], width: r.width, route: r.id };
+  }
+
   // Is (x, z) close enough to a road that scatter should keep off it?
   nearRoad(x, z, margin = 2) {
     const n = this._nearest(x, z);

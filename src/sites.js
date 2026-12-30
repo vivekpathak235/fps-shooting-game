@@ -48,7 +48,8 @@ export function buildSites(ctx) {
 
     const builders = { checkpoint, watchtower, camp, settlement, bunker, ruins, depot, convoy, rolled };
     const build = builders[site.kind];
-    if (build) build({ add, at, y, M, box });
+    const road = ctx.nearestRoad ? ctx.nearestRoad(site.x, site.z) : null;
+    if (build) build({ add, at, y, M, box, road, ground: ctx.ground, site });
 
     out.push({ ...site, y: +y.toFixed(1) });
   }
@@ -114,7 +115,7 @@ function ladder(add, M, lx, lz, h, rotY = 0) {
 
 // --- sites -----------------------------------------------------------------
 
-function checkpoint({ add, M }) {
+function checkpoint({ add, M, box, road, ground }) {
   // gate hut, set back from the road on the east side
   const hw = 4.2;
   const hd = 3.4;
@@ -134,9 +135,20 @@ function checkpoint({ add, M }) {
   add(hx - hw / 2 - 0.5, 2.9, 1.0, 0.1, 0.6, 2.2, M.wood, { collide: false, shadow: false, tile: 1.2 });
   add(hx - hw / 2 - 0.5, 2.55, 0.2, 0.08, 1.3, 0.08, M.metalDark, { collide: false, shadow: false });
   add(hx - hw / 2 - 0.5, 2.55, 1.8, 0.08, 1.3, 0.08, M.metalDark, { collide: false, shadow: false });
-  // gate arm, raised: a post on the shoulder and the arm up over the road
-  add(-6.2, 1.5, 0, 0.22, 3, 0.22, M.metalDark, { tile: 1 });
-  add(-6.2, 3.4, 1.6, 0.16, 0.16, 3.6, M.metal, { rotY: 0.35, collide: false, shadow: false });
+  // the gate stands on the road itself, not at the site origin: a post at the
+  // shoulder, a beam hinged on it across the carriageway at waist height, and
+  // a counterweight on the short end
+  if (road) {
+    const gy = ground(road.x, road.z);
+    const px = -road.dir[1];
+    const pz = road.dir[0];
+    const yaw = Math.atan2(-road.dir[0], -road.dir[1]);
+    const half = road.width * 0.5;
+    box(0.3, 1.9, 0.3, road.x + px * (half + 1.1), gy + 0.95, road.z + pz * (half + 1.1), M.metalDark, { tile: 1 });
+    box(0.46, 0.18, 0.46, road.x + px * (half + 1.1), gy + 1.9, road.z + pz * (half + 1.1), M.metal, { collide: false, shadow: false });
+    box(road.width + 2.4, 0.16, 0.16, road.x + px * 0.2, gy + 1.26, road.z + pz * 0.2, M.metal, { rotY: yaw, collide: false, shadow: false, tile: 1.4 });
+    box(1.5, 0.32, 0.26, road.x - px * (half + 0.4), gy + 1.26, road.z - pz * (half + 0.4), M.metalDark, { rotY: yaw, collide: false, shadow: false });
+  }
   // barriers staggered along the road so vehicles slow but can pass
   barrier(add, M, -5.0, 2.6, 0.05);
   barrier(add, M, -1.2, 2.8, 0.02);
@@ -197,9 +209,9 @@ function watchtower({ add, M }) {
 function camp({ add, M }) {
   // three tents in a rough arc, open sides facing the track
   const tents = [
-    [-5.2, 1.5, 3.6],
-    [4.6, 2.4, 3.2],
-    [0.2, -5.4, 3.0],
+    [-5.2, 1.5, 2.2],
+    [4.6, 2.4, 2.0],
+    [0.2, -5.4, 1.9],
   ];
   for (const [tx, tz, size] of tents) {
     // an A-frame: two panels meeting at a ridge that runs along the site's x
@@ -241,10 +253,10 @@ function settlement({ add, M }) {
   // four huts around a small square, each with a door and a window, gaps
   // between them so the square can be entered from any side
   const huts = [
-    [-7.5, -1.0, 0.1],
+    [-8.6, -1.0, 0.1],
     [7.2, -2.2, -0.15],
-    [-1.4, 8.2, 1.55],
-    [2.2, -8.4, 0.05],
+    [-1.4, 8.8, 1.55],
+    [2.2, -9.2, 0.05],
   ];
   for (const [hx, hz, ry] of huts) {
     const w = 4.6;
