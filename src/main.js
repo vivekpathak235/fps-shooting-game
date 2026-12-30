@@ -7,6 +7,7 @@ import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
 import { PostFX } from './post.js';
 import { autoQuality, savedQuality, saveQuality, qualityFor, QUALITY_IDS } from './quality.js';
+import { createHorizon } from './horizon.js';
 import { ChunkTerrain } from './chunks.js';
 import { Vehicle } from './vehicle.js';
 
@@ -88,6 +89,7 @@ if (input.isTouch) document.body.classList.add('touch');
 
 let world;
 let chunks;
+let horizon;
 let player;
 let vehicle;
 let weapons;
@@ -150,6 +152,15 @@ async function main() {
     limit: world.bounds - 8,
   });
   if (scene.fog) scene.fog.density = Q.fog;
+  // the streamed ground stops where the chunks stop; this fills the distance
+  // so the world never ends in a straight line
+  horizon = createHorizon({
+    heightAt: world.terrainHeight,
+    colorAt: world.terrainColorAt,
+    fogColor: scene.fog ? scene.fog.color.getHex() : 0xd7c1a0,
+    far: camera.far,
+  });
+  scene.add(horizon.group);
   // the player walks on the drawn streamed surface, not the analytic height
   world.setStreamSurface((x, z) => chunks.surfaceAt(x, z));
   chunks.update({ x: world.spawn.x, z: world.spawn.z });
@@ -213,6 +224,7 @@ async function main() {
         chunks: chunks ? chunks.stats : null,
         roads: world.roads ? world.roads.stats() : null,
         water: world.water ? world.water.stats() : null,
+        horizon: horizon ? horizon.stats() : null,
         vehicle: vehicle ? vehicle.state() : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
@@ -259,6 +271,7 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
+    if (horizon && chunks) horizon.update(player.pos, chunks.radius * chunks.size + 24, camera.far);
       }
       return {
         shots: weapons ? weapons.shots : 0,
@@ -285,6 +298,7 @@ async function main() {
         }
         if (enemies) enemies.update(step, player);
         if (chunks) chunks.update(player.pos);
+    if (horizon && chunks) horizon.update(player.pos, chunks.radius * chunks.size + 24, camera.far);
       }
       if (post) post.render(scene, camera, weapons.scene, weapons.camera, step);
       else {
@@ -514,6 +528,7 @@ function loop(now) {
     enemies.update(dt, player);
     world.update(dt, player.pos);
     if (chunks) chunks.update(player.pos);
+    if (horizon && chunks) horizon.update(player.pos, chunks.radius * chunks.size + 24, camera.far);
   }
   updateHud(dt);
 
@@ -528,9 +543,12 @@ function loop(now) {
     renderer.clearDepth();
     renderer.render(weapons.scene, weapons.camera);
   }
-  // read back after the whole frame: shadow pass, world and post all counted
+  // read back after the whole frame: shadow pass, world and post all counted.
+  // autoReset goes back to its default afterwards so anything else that
+  // renders and reads the counters still gets its own numbers, not the frame's
   lastCalls = renderer.info.render.calls;
   lastTris = renderer.info.render.triangles;
+  renderer.info.autoReset = true;
   requestAnimationFrame(loop);
 }
 
@@ -641,6 +659,15 @@ function applyQuality(id, auto = false) {
   camera.far = Q.far;
   camera.updateProjectionMatrix();
   if (scene.fog) scene.fog.density = Q.fog;
+  // the streamed ground stops where the chunks stop; this fills the distance
+  // so the world never ends in a straight line
+  horizon = createHorizon({
+    heightAt: world.terrainHeight,
+    colorAt: world.terrainColorAt,
+    fogColor: scene.fog ? scene.fog.color.getHex() : 0xd7c1a0,
+    far: camera.far,
+  });
+  scene.add(horizon.group);
   if (post) post.enabled = Q.post;
   if (chunks) chunks.setQuality({ radius: Q.chunkRadius, caps: Q.caps, treeFar: Q.treeFar, trunkFar: Q.trunkFar });
   if (perfQual) perfQual.textContent = Q.label;
