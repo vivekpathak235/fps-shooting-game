@@ -47,7 +47,17 @@ export function buildSites(ctx) {
     const add = (lx, ly, lz, w, h, d, mat, opts = {}) => {
       const wx = site.x + lx * c + lz * s;
       const wz = site.z - lx * s + lz * c;
-      return box(w, h, d, wx, y + ly, wz, mat, { ...opts, rotY: (opts.rotY || 0) + face });
+      const { under, ...rest } = opts;
+      const mesh = box(w, h, d, wx, y + ly, wz, mat, { ...rest, rotY: (opts.rotY || 0) + face });
+      // A roof slab's underside shares the top's material, and a down-facing face
+      // gets almost no light, so it reads as a hole in the model. Give the bottom
+      // face (group 3 of a box) its own constant-term material: local to roofs,
+      // no change to the hemisphere light or any other surface.
+      if (under && mesh) {
+        const u = mat === M.metal ? M.metalUnder : mat === M.concrete ? M.concreteUnder : M.roofUnder;
+        if (u) mesh.material = [mat, mat, mat, u, mat, mat];
+      }
+      return mesh;
     };
     const at = (lx, lz) => ({ x: site.x + lx * c + lz * s, z: site.z - lx * s + lz * c });
 
@@ -201,7 +211,7 @@ function watchtower({ add, M }) {
     }
   }
   // roof
-  add(0, top + 2.4, 0, half * 2 + 0.9, 0.16, half * 2 + 0.9, M.metal, { collide: false, tile: 2 });
+  add(0, top + 2.4, 0, half * 2 + 0.9, 0.16, half * 2 + 0.9, M.metal, { collide: false, tile: 2 , under: true });
   for (const sx of [-1, 1]) add(sx * (half + 0.2), top + 1.5, 0, 0.14, 1.9, 0.14, M.metalDark, { collide: false, shadow: false });
   // ladder up the outside
   ladder(add, M, -half - 0.35, 0, top, Math.PI / 2);
@@ -228,8 +238,8 @@ function camp({ add, M }) {
     const panel = half * 1.02;
     // tilt about the tent's own ridge first, then yaw: YXZ keeps the two
     // panels meeting at a ridge instead of crossing into an X
-    const pa = add(tx, h / 2, tz - half / 2, len, 0.12, panel, M.woodDark, { rotX: -slope, tile: 1.6 });
-    const pb = add(tx, h / 2, tz + half / 2, len, 0.12, panel, M.woodDark, { rotX: slope, tile: 1.6 });
+    const pa = add(tx, h / 2, tz - half / 2, len, 0.12, panel, M.woodDark, { rotX: -slope, tile: 1.6 , under: true });
+    const pb = add(tx, h / 2, tz + half / 2, len, 0.12, panel, M.woodDark, { rotX: slope, tile: 1.6 , under: true });
     if (pa) pa.rotation.order = 'YXZ';
     if (pb) pb.rotation.order = 'YXZ';
     // back wall and a bed roll inside
@@ -274,12 +284,12 @@ function settlement({ add, M }) {
     add(hx - w / 2, h / 2, hz, 0.24, h, d, M.concrete, { rotY: ry, tile: 2.2 });
     add(hx + w / 2, h / 2, hz, 0.24, h, d, M.concrete, { rotY: ry, tile: 2.2 });
     // pitched roof
-    const ra = add(hx, h + 0.42, hz - d * 0.23, w + 0.7, 0.14, d * 0.56, M.woodDark, { rotX: 0.42, tile: 1.8 });
-    const rb = add(hx, h + 0.42, hz + d * 0.23, w + 0.7, 0.14, d * 0.56, M.woodDark, { rotX: -0.42, tile: 1.8 });
+    const ra = add(hx, h + 0.42, hz - d * 0.23, w + 0.7, 0.14, d * 0.56, M.woodDark, { rotX: 0.42, tile: 1.8 , under: true });
+    const rb = add(hx, h + 0.42, hz + d * 0.23, w + 0.7, 0.14, d * 0.56, M.woodDark, { rotX: -0.42, tile: 1.8 , under: true });
     if (ra) ra.rotation.order = 'YXZ';
     if (rb) rb.rotation.order = 'YXZ';
     // ridge cap closes the seam so no slab can read as detached
-    add(hx, h + 0.86, hz, w + 0.8, 0.16, 0.36, M.woodDark, { collide: false, shadow: false, tile: 1.4 });
+    add(hx, h + 0.86, hz, w + 0.8, 0.16, 0.36, M.woodDark, { collide: false, shadow: false, tile: 1.4 , under: true });
     // window, doorway and a crate on the road-facing side
     add(hx - 1.1, 1.7, hz + d / 2 + 0.16, 1.0, 0.8, 0.08, M.glass, { rotY: ry, collide: false, shadow: false });
     add(hx + 1.0, 1.0, hz + d / 2 + 0.16, 1.1, 2.0, 0.1, M.woodDark, { rotY: ry, collide: false, shadow: false });
@@ -290,7 +300,7 @@ function settlement({ add, M }) {
   add(0, 0.45, 0, 1.5, 0.9, 1.5, M.concrete, { tile: 1.6 });
   add(0, 0.92, 0, 1.7, 0.14, 1.7, M.concrete, { collide: false, tile: 1.6 });
   for (const sx of [-1, 1]) add(sx * 0.75, 1.9, 0, 0.14, 1.9, 0.14, M.woodDark, { collide: false });
-  add(0, 2.85, 0, 2.0, 0.12, 1.4, M.woodDark, { collide: false, tile: 1.6 });
+  add(0, 2.85, 0, 2.0, 0.12, 1.4, M.woodDark, { collide: false, tile: 1.6 , under: true });
   // fence line along the road side, with a gap for the square
   for (let i = 0; i < 6; i++) {
     add(-12 + i * 2.2, 0.6, 11.5, 0.14, 1.2, 0.14, M.woodDark, { collide: false, tile: 1.2 });
@@ -318,7 +328,7 @@ function bunker({ add, M }) {
   add(0, 1.05, d / 2, 3.0, 0.9, t, M.concrete, { tile: 2.4 });
   add(0, 2.28, d / 2, 3.0, 0.62, t, M.concrete, { tile: 2.4 });
   // roof slab, thicker at the front
-  add(0, h + 0.35, 0, w + 1.0, 0.7, d + 0.8, M.concrete, { tile: 3 });
+  add(0, h + 0.35, 0, w + 1.0, 0.7, d + 0.8, M.concrete, { tile: 3 , under: true });
   // entrance tunnel at the back, open
   add(0, 1.0, -d / 2 - 1.6, 2.0, 2.0, 0.3, M.concrete, { collide: false, tile: 2.4 });
   for (const sx of [-1, 1]) add(sx * 1.4, 1.0, -d / 2 - 1.6, 0.3, 2.0, 3.2, M.concrete, { tile: 2.4 });
@@ -400,7 +410,7 @@ function depot({ add, M }) {
     add(0, h - 0.74 - i * 0.22, d / 2 + 0.3 + (i % 2 ? 0.02 : 0), doorW - 0.6, 0.17, 0.14, i % 2 ? M.metalDark : M.metal, { collide: false, tile: 1.0, shadow: false });
   }
   // roof
-  add(0, h + 0.18, 0, w + 1.0, 0.36, d + 1.0, M.metal, { collide: false, tile: 3 });
+  add(0, h + 0.18, 0, w + 1.0, 0.36, d + 1.0, M.metal, { collide: false, tile: 3 , under: true });
   // loading dock
   add(0, 0.6, d / 2 + 2.2, w - 2, 1.2, 3.0, M.concrete, { tile: 2.4 });
   add(0, 0.05, d / 2 + 3.9, 3.2, 0.3, 1.2, M.concrete, { collide: false, tile: 2 });

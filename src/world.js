@@ -336,6 +336,20 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
       return m;
     })(),
   };
+  // Down-facing roof faces see only the hemisphere's ground colour, which reads
+  // as a hole from the ground. Each underside gets its own constant term here so
+  // the fix is local to those faces: the hemisphere light and every other
+  // surface in the game are untouched.
+  for (const [under, from, tint] of [
+    ['roofUnder', 'woodDark', 0x6b5847],
+    ['metalUnder', 'metal', 0x565b61],
+    ['concreteUnder', 'concrete', 0x59544d],
+  ]) {
+    const m = M[from].clone();
+    m.emissive = new THREE.Color(tint);
+    m.emissiveIntensity = 1;
+    M[under] = m;
+  }
 
   // -------------------------------------------------------------------------
   // terrain
