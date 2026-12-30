@@ -56,15 +56,17 @@ export function qualityFor(id) {
 }
 
 // Device hints only: the browser reports memory in GB (capped at 8) and core
-// count. A phone that reports 4 GB or four cores gets Low; nothing here reads
-// the GPU, so this is a starting point the player can override, not a promise.
+// count. Medium is the floor for the automatic pick, because the step from
+// Medium down to Low costs shadows, the post pass and render scale for very
+// little saving, and a shadowless flat map is not the build anyone wants to
+// open first. Low stays available as an explicit choice, and a device that
+// really cannot hold a frame falls back on measured frame time instead.
 export function autoQuality(mobile) {
   if (!mobile) return 'high';
   const mem = navigator.deviceMemory || 4;
   const cores = navigator.hardwareConcurrency || 4;
-  if (mem <= 3 || cores <= 4) return 'low';
-  if (mem <= 6 || cores <= 8) return 'medium';
-  return 'high';
+  if (mem <= 2 || cores <= 2) return 'low';
+  return 'medium';
 }
 
 export function savedQuality() {

@@ -51,7 +51,9 @@ const isMobile =
 // Graphics quality. A stored choice wins; otherwise the device hints decide,
 // which is what a phone gets. Every level moves the same set of knobs, so the
 // player can raise or lower it from the performance panel without a reload.
-let qualityId = savedQuality() || autoQuality(isMobile);
+const storedQuality = savedQuality();
+let qualityLocked = !!storedQuality;
+let qualityId = storedQuality || autoQuality(isMobile);
 let Q = qualityFor(qualityId);
 
 const renderer = new THREE.WebGLRenderer({
@@ -98,6 +100,7 @@ let fpsFrames = 0;
 let fpsValue = 0;
 let lowFpsTicks = 0;
 let lastCalls = 0;
+let slowTicks = 0;
 let lastTris = 0;
 let postDropped = false;
 let hudTimer = 0;
@@ -458,6 +461,19 @@ function updateHud(dt) {
       perfChunks.textContent = chunks ? String(chunks.stats.chunks) : '--';
       perfQual.textContent = Q.label;
     }
+    // a device that cannot hold a frame at the level it started on steps down
+    // once, on measured frame time - but never overrides a level the player
+    // picked himself
+    if (!qualityLocked && running && fpsValue > 0 && fpsValue < 22) {
+      slowTicks++;
+      if (slowTicks >= 6) {
+        slowTicks = 0;
+        if (qualityId === 'high') applyQuality('medium', true);
+        else if (qualityId === 'medium') applyQuality('low', true);
+      }
+    } else if (fpsValue >= 26) {
+      slowTicks = 0;
+    }
     // if the phone cannot hold the post pass, drop it rather than stutter
     if (post && post.enabled && !postDropped && isMobile && running) {
       if (fpsValue > 0 && fpsValue < 26) lowFpsTicks++;
@@ -601,11 +617,16 @@ function setPerf(on) {
   perfOn = !!on;
   if (perfEl) perfEl.classList.toggle('on', perfOn);
 }
-function applyQuality(id) {
+function applyQuality(id, auto = false) {
   if (!QUALITY_IDS.includes(id)) return;
   qualityId = id;
   Q = qualityFor(id);
-  saveQuality(id);
+  // an automatic step down is not a choice, so it is not stored and it does
+  // not stop the game from stepping down again if the frame time stays bad
+  if (!auto) {
+    qualityLocked = true;
+    saveQuality(id);
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.pixelRatio));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   if (post) post.setSize(window.innerWidth, window.innerHeight);
