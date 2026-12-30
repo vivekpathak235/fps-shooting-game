@@ -5,7 +5,7 @@ const p = await b.newPage();
 await p.setViewport({ width: 800, height: 500 });
 p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
 p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
-await p.goto('http://localhost:4184/?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
+await p.goto('https://vivekpathak235.github.io/fps-shooting-game/?nofs=1', { waitUntil: 'networkidle2', timeout: 90000 });
 const t0 = Date.now();
 let ok = false;
 try { await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 60000 }); ok = true; } catch (e) { console.log('not ready:', e.message.slice(0, 120)); }
