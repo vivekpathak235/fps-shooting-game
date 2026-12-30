@@ -189,6 +189,7 @@ async function main() {
         targets: world.targets.length,
         chunks: chunks ? chunks.stats : null,
         roads: world.roads ? world.roads.stats() : null,
+        water: world.water ? world.water.stats() : null,
         vehicle: vehicle ? vehicle.state() : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,

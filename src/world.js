@@ -5,6 +5,7 @@ import { clamp, lerp, smoothstep, makeNoise2D, fbm, mulberry32 } from './utils.j
 import { reliefAt, tintAt, treeDensityAt } from './regions.js';
 import { RoadNetwork, createRoadMeshes, roadColliders } from './roads.js';
 import { SITES, buildSites } from './sites.js';
+import { WaterSystem } from './water.js';
 
 const BASE = import.meta.env.BASE_URL || './';
 const MAP = 400;
@@ -415,10 +416,23 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     detailExtent: DETAIL,
   });
 
-  function heightAt(x, z) {
+  function roadsHeightAt(x, z) {
     const b = terrainBase(x, z);
     const bed = roads.bedAt(x, z);
     return bed ? lerp(b, bed.y, bed.w) : b;
+  }
+
+  // -------------------------------------------------------------------------
+  // water
+  // -------------------------------------------------------------------------
+  // The river is carved out of the road-levelled ground, so a channel always
+  // wins over a road bed: the road has to bridge it, not fill it.
+  const water = new WaterSystem({ baseHeightAt: roadsHeightAt, detailExtent: DETAIL });
+
+  function heightAt(x, z) {
+    const h = roadsHeightAt(x, z);
+    const wb = water.bedAt(x, z);
+    return wb ? Math.min(h, lerp(h, wb.y, wb.w)) : h;
   }
 
   function terrainColorAt(x, z) {
@@ -607,6 +621,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   });
   root.add(roadGroup);
   for (const b of roadColliders(roads)) colliders.push(b);
+  root.add(water.createMeshes({}));
 
   // -------------------------------------------------------------------------
   // buildings
@@ -1632,6 +1647,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   const spawn = new THREE.Vector3(0, terrainY(0, 38) + 0.1, 38);
 
   function surfaceAt(x, z) {
+    if (water.surfaceAt(x, z) != null) return 'water';
     const rd = roads.surfaceAt(x, z);
     if (rd) return rd.kind === 'asphalt' ? 'gravel' : 'dirt';
     for (const p of puddles) {
@@ -1652,6 +1668,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     sun.position.set(sx + sunDir.x * 80, sunDir.y * 80, sz + sunDir.z * 80);
     sun.target.updateMatrixWorld();
 
+    water.update(dt);
     if (dust) {
       dust.position.set(playerPos.x, 0, playerPos.z);
       const a = dust.geometry.attributes.position;
@@ -1674,6 +1691,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     terrainHeight: heightAt,
     terrainBase,
     roads,
+    water,
     sites,
     terrainColorAt,
     treeDensityAt,
