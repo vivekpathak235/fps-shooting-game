@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { clamp, lerp, smoothstep, makeNoise2D, fbm, mulberry32 } from './utils.js';
 import { reliefAt, tintAt, treeDensityAt } from './regions.js';
+import { RoadNetwork, createRoadMeshes, roadColliders } from './roads.js';
 
 const BASE = import.meta.env.BASE_URL || './';
 const MAP = 400;
@@ -367,7 +368,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   ];
   for (const p of pads) p.h = rawHeight(p.x, p.z);
 
-  function heightAt(x, z) {
+  function terrainBase(x, z) {
     let h = rawHeight(x, z);
     for (const p of pads) {
       const d = Math.hypot(x - p.x, z - p.z);
@@ -381,7 +382,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   const heights = new Float32Array((SEG + 1) * (SEG + 1));
   for (let j = 0; j <= SEG; j++) {
     for (let i = 0; i <= SEG; i++) {
-      heights[j * (SEG + 1) + i] = heightAt(-HALF + i * step, -HALF + j * step);
+      heights[j * (SEG + 1) + i] = terrainBase(-HALF + i * step, -HALF + j * step);
     }
   }
 
@@ -399,6 +400,24 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     return lerp(lerp(h00, h10, tx), lerp(h01, h11, tx), tz);
   }
 
+  // -------------------------------------------------------------------------
+  // roads, trails and bridges
+  // -------------------------------------------------------------------------
+  // Every route is a levelled bed in this height field plus its own surface
+  // mesh. The bed does nothing inside the hand-built map: those 400 m keep the
+  // ground they already had, and a route only starts levelling past its edge.
+  const roads = new RoadNetwork({
+    baseHeightAt: terrainBase,
+    detailSurfaceAt: terrainY,
+    detailExtent: DETAIL,
+  });
+
+  function heightAt(x, z) {
+    const b = terrainBase(x, z);
+    const bed = roads.bedAt(x, z);
+    return bed ? lerp(b, bed.y, bed.w) : b;
+  }
+
   function terrainColorAt(x, z) {
     const n = fbm(noiseB, x * 0.06, z * 0.06, 3);
     const n2 = fbm(noise, x * 0.02 + 3.1, z * 0.02 + 8.4, 3);
@@ -406,9 +425,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     const dry = clamp(0.5 + n2 * 0.9, 0, 1) * 0.2;
     const base = [shade * (0.82 + dry * 0.55), shade * (0.97 + dry * 0.12), shade * (0.78 - dry * 0.02)];
     // region tint, and bare rock on the steep and the high ground
-    const h = heightAt(x, z);
-    const dx = heightAt(x + 2, z) - heightAt(x - 2, z);
-    const dz = heightAt(x, z + 2) - heightAt(x, z - 2);
+    const h = terrainBase(x, z);
+    const dx = terrainBase(x + 2, z) - terrainBase(x - 2, z);
+    const dz = terrainBase(x, z + 2) - terrainBase(x, z - 2);
     const slope = Math.hypot(dx, dz) / 4;
     const t = tintAt(x, z, h, slope);
     return [base[0] * t[0], base[1] * t[1], base[2] * t[2]];
@@ -565,6 +584,23 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   groundPatch([[-18, -16], [-32, -34], [-52, -50], [-70, -64]], 2.8, M.road);
   groundPatch([[0, 46], [22, 44], [42, 52], [58, 62]], 3.0, M.road);
   groundPatch([[0, -34], [0, -52], [0, -70]], 3.2, M.road);
+
+  // road surfaces: asphalt, dirt tracks and trails, plus bridge structures
+  M.roadAsphalt = mat('concrete', { roughness: 0.96, color: 0x6f7175, normalScale: 0.9 });
+  M.roadDirt = mat('dirt', { roughness: 1, color: 0xd8cfbe });
+  M.roadAsphalt.side = THREE.DoubleSide;
+  M.roadDirt.side = THREE.DoubleSide;
+  M.roadDeck = mat('concrete', { roughness: 0.9, color: 0x8d8a84, normalScale: 1.1 });
+  M.roadDeck.side = THREE.DoubleSide;
+  const roadGroup = createRoadMeshes(roads, {
+    asphalt: M.roadAsphalt,
+    dirt: M.roadDirt,
+    deck: M.roadDeck,
+    concrete: M.concrete,
+    metalDark: M.metalDark,
+  });
+  root.add(roadGroup);
+  for (const b of roadColliders(roads)) colliders.push(b);
 
   // -------------------------------------------------------------------------
   // buildings
@@ -1559,6 +1595,9 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   // public surface
   // -------------------------------------------------------------------------
   function groundHeightAt(x, z) {
+    // a bridge deck is walkable ground even though the terrain below it is not
+    const deck = roads.deckAt(x, z);
+    if (deck != null) return deck + 0.14;
     if (Math.abs(x) > DETAIL || Math.abs(z) > DETAIL) return heightAt(x, z);
     return terrainY(x, z);
   }
@@ -1566,6 +1605,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
   const spawn = new THREE.Vector3(0, terrainY(0, 38) + 0.1, 38);
 
   function surfaceAt(x, z) {
+    const rd = roads.surfaceAt(x, z);
+    if (rd) return rd.kind === 'asphalt' ? 'gravel' : 'dirt';
     for (const p of puddles) {
       const dx = x - p.x;
       const dz = z - p.z;
@@ -1604,6 +1645,8 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     plasticMaps: { normal: M.plastic.normalMap, rough: M.plastic.roughnessMap },
     terrainY,
     terrainHeight: heightAt,
+    terrainBase,
+    roads,
     terrainColorAt,
     treeDensityAt,
     terrainMaterial: M.grass,

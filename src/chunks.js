@@ -39,6 +39,7 @@ export class ChunkTerrain {
     this.propGeo = opts.propGeo || null;
     this.propMat = opts.propMat || null;
     this.treeDensity = opts.treeDensity || null;
+    this.roadAt = opts.roadAt || null;
     this.propDirty = true;
 
     this.group = new THREE.Group();
@@ -278,6 +279,7 @@ export class ChunkTerrain {
         const z = bz.min + rnd() * (bz.max - bz.min);
         const near = this.nearFactor(x, z);
         if (near <= 0) continue;
+        if (this.roadAt && this.roadAt(x, z)) continue;
         const y = this.surfaceAt(x, z);
         const s2 = (0.75 + rnd() * rnd() * 1.7) * (0.45 + 0.55 * near);
         pos.set(x, y - s2 * 0.34, z);
@@ -294,6 +296,7 @@ export class ChunkTerrain {
         const z = bz.min + rnd() * (bz.max - bz.min);
         const near = this.nearFactor(x, z);
         if (near <= 0) continue;
+        if (this.roadAt && this.roadAt(x, z)) continue;
         const y = this.surfaceAt(x, z);
         const s2 = (1.2 + rnd() * 1.4) * (0.45 + 0.55 * near);
         pos.set(x, y + 0.02, z);
@@ -334,6 +337,7 @@ export class ChunkTerrain {
         for (let i = 0; i < n && trees < this.treeCap; i++) {
           const x = bx.min + rnd() * (bx.max - bx.min);
           const z = bz.min + rnd() * (bz.max - bz.min);
+          if (this.roadAt && this.roadAt(x, z)) continue;
           const y = this.surfaceAt(x, z);
           const dx = this.surfaceAt(x + 2, z) - this.surfaceAt(x - 2, z);
           const dz = this.surfaceAt(x, z + 2) - this.surfaceAt(x, z - 2);

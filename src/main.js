@@ -120,6 +120,7 @@ async function main() {
     heightAt: world.terrainHeight,
     colorAt: world.terrainColorAt,
     treeDensity: world.treeDensityAt,
+    roadAt: (x, z) => world.roads.nearRoad(x, z, 3),
     material: world.terrainMaterial,
     propGeo: world.propGeo,
     propMat: world.propMat,
@@ -185,6 +186,7 @@ async function main() {
         colliders: world.colliders.length,
         targets: world.targets.length,
         chunks: chunks ? chunks.stats : null,
+        roads: world.roads ? world.roads.stats() : null,
         vehicle: vehicle ? vehicle.state() : null,
         drawCalls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
@@ -280,6 +282,19 @@ async function main() {
     get post() {
       return post;
     },
+    get world() {
+      return world;
+    },
+    // scene-only render stats, for the perf and regression suites
+    sceneInfo() {
+      renderer.info.reset();
+      renderer.info.autoReset = false;
+      renderer.clear();
+      renderer.render(scene, camera);
+      const out = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      renderer.info.autoReset = true;
+      return out;
+    },
     get chunks() {
       return chunks;
     },
@@ -323,6 +338,16 @@ async function main() {
     },
     get world() {
       return world;
+    },
+    // scene-only render stats, for the perf and regression suites
+    sceneInfo() {
+      renderer.info.reset();
+      renderer.info.autoReset = false;
+      renderer.clear();
+      renderer.render(scene, camera);
+      const out = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      renderer.info.autoReset = true;
+      return out;
     },
     get enemies() {
       return enemies;
