@@ -259,10 +259,10 @@ function settlement({ add, M }) {
   // four huts around a small square, each with a door and a window, gaps
   // between them so the square can be entered from any side
   const huts = [
-    [-8.6, -1.0, 0.1],
-    [7.2, -2.2, -0.15],
-    [-1.4, 8.8, 1.55],
-    [2.2, -9.2, 0.05],
+    [-8.6, -1.0, 0],
+    [7.2, -2.2, 0],
+    [-1.4, 8.8, 0],
+    [2.2, -9.2, 0],
   ];
   for (const [hx, hz, ry] of huts) {
     const w = 4.6;
@@ -274,10 +274,12 @@ function settlement({ add, M }) {
     add(hx - w / 2, h / 2, hz, 0.24, h, d, M.concrete, { rotY: ry, tile: 2.2 });
     add(hx + w / 2, h / 2, hz, 0.24, h, d, M.concrete, { rotY: ry, tile: 2.2 });
     // pitched roof
-    const ra = add(hx, h + 0.5, hz - d * 0.25, w + 0.7, 0.14, d * 0.6, M.woodDark, { rotY: ry, rotX: 0.42, tile: 1.8 });
-    const rb = add(hx, h + 0.5, hz + d * 0.25, w + 0.7, 0.14, d * 0.6, M.woodDark, { rotY: ry, rotX: -0.42, tile: 1.8 });
+    const ra = add(hx, h + 0.42, hz - d * 0.23, w + 0.7, 0.14, d * 0.56, M.woodDark, { rotX: 0.42, tile: 1.8 });
+    const rb = add(hx, h + 0.42, hz + d * 0.23, w + 0.7, 0.14, d * 0.56, M.woodDark, { rotX: -0.42, tile: 1.8 });
     if (ra) ra.rotation.order = 'YXZ';
     if (rb) rb.rotation.order = 'YXZ';
+    // ridge cap closes the seam so no slab can read as detached
+    add(hx, h + 0.86, hz, w + 0.8, 0.16, 0.36, M.woodDark, { collide: false, shadow: false, tile: 1.4 });
     // window, doorway and a crate on the road-facing side
     add(hx - 1.1, 1.7, hz + d / 2 + 0.16, 1.0, 0.8, 0.08, M.glass, { rotY: ry, collide: false, shadow: false });
     add(hx + 1.0, 1.0, hz + d / 2 + 0.16, 1.1, 2.0, 0.1, M.woodDark, { rotY: ry, collide: false, shadow: false });
