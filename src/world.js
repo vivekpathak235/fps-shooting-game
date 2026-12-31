@@ -1744,37 +1744,42 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     }
   }
 
-  // The spawn point must never sit inside a collider. It does not today - the
-  // nearest collider is ten metres away - but the yard is only cleared by
-  // convention, so a prop placed over it later would start the player stuck
-  // with no way out. If the point is blocked, walk out in rings and take the
-  // first free spot; otherwise this is a no-op and the spawn does not move.
-  {
-    const half = 0.4;
-    const height = 1.7;
+  // Returns the nearest point to (x, z) where a player-sized box does not
+  // intersect any collider. The input point comes back untouched when it is
+  // already clear, so callers never drift; if nothing is free within maxR the
+  // original point comes back and a warning is logged, rather than dropping the
+  // player somewhere worse. Exported so every spawn and respawn point uses the
+  // same rule instead of each rolling its own.
+  function freePoint(x, z, opts = {}) {
+    const half = opts.half ?? 0.4;
+    const height = opts.height ?? 1.7;
+    const maxR = opts.maxR ?? 14;
     const probe = new THREE.Box3();
-    const free = (x, z) => {
-      const gy = terrainY(x, z);
-      probe.min.set(x - half, gy + 0.05, z - half);
-      probe.max.set(x + half, gy + height, z + half);
+    const clear = (px, pz) => {
+      const gy = terrainY(px, pz);
+      probe.min.set(px - half, gy + 0.05, pz - half);
+      probe.max.set(px + half, gy + height, pz + half);
       for (const b of colliders) if (b.intersectsBox(probe)) return false;
       return true;
     };
-    if (!free(spawn.x, spawn.z)) {
-      let found = false;
-      for (let r = 0.5; r <= 14 && !found; r += 0.5) {
-        for (let i = 0; i < 24 && !found; i++) {
-          const a = (i / 24) * Math.PI * 2;
-          const x = spawn.x + Math.cos(a) * r;
-          const z = spawn.z + Math.sin(a) * r;
-          if (free(x, z)) {
-            spawn.set(x, terrainY(x, z) + 0.1, z);
-            found = true;
-          }
-        }
+    if (clear(x, z)) return { x, z, y: terrainY(x, z) + 0.1, moved: false };
+    for (let r = 0.5; r <= maxR; r += 0.5) {
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const px = x + Math.cos(a) * r;
+        const pz = z + Math.sin(a) * r;
+        if (clear(px, pz)) return { x: px, z: pz, y: terrainY(px, pz) + 0.1, moved: true };
       }
-      if (!found) console.warn('[spawn] no free spot within 14 m, keeping the original point');
     }
+    console.warn('[spawn] no free spot within ' + maxR + ' m, keeping the original point');
+    return { x, z, y: terrainY(x, z) + 0.1, moved: false };
+  }
+
+  // the spawn yard is cleared by convention, not by any rule that stops a prop
+  // being placed on it later, so the point is checked rather than assumed
+  {
+    const p = freePoint(spawn.x, spawn.z);
+    if (p.moved) spawn.set(p.x, p.y, p.z);
   }
 
   return {
@@ -1799,6 +1804,7 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     colliders,
     targets,
     spawn,
+    freePoint,
     update,
     sun,
     surfaceAt,
