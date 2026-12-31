@@ -5,6 +5,7 @@ import { WeaponSystem } from './weapon.js';
 import { Input } from './input.js';
 import { Enemies } from './enemies.js';
 import { audio } from './audio.js';
+import { CG, initCrazyGames } from './crazygames.js';
 import { PostFX } from './post.js';
 import { autoQuality, savedQuality, saveQuality, qualityFor, QUALITY_IDS } from './quality.js';
 import { createSky } from './sky.js';
@@ -97,6 +98,23 @@ let vehicle;
 let weapons;
 let enemies;
 let running = false;
+// CrazyGames staging only: their SDK owns fullscreen, the loading events and the
+// mute setting, so the in-game fullscreen button is removed and their mute wins
+// over ours.
+let cg = null;
+let cgMuted = false;
+if (CG) {
+  const fsBtnEl = document.getElementById('btnFullscreen');
+  if (fsBtnEl) fsBtnEl.remove();
+  initCrazyGames({
+    onMute(m) {
+      cgMuted = m;
+      audio.setMuted(m);
+      const mb = document.getElementById('btnMute');
+      if (mb) mb.classList.toggle('muted', !!audio.muted);
+    },
+  }).then((c) => { cg = c; });
+}
 let ready = false;
 
 let fpsAccum = 0;
@@ -192,6 +210,7 @@ async function main() {
 
   updateAmmo({ mag: weapons.state.mag });
   ready = true;
+  if (cg) cg.loadingStop();
   startBtn.disabled = false;
   startBtn.textContent = input.isTouch ? 'Tap to play' : 'Click to play';
 
@@ -657,13 +676,14 @@ function start() {
   audio.startAmbience();
   overlay.classList.add('hide');
   running = true;
+  if (cg) cg.gameplayStart();
   if (enemies && !enemies.started) enemies.start(player);
   // pointer lock first: it needs the same user gesture that fullscreen wants
   if (!input.isTouch) input.lock();
   tryAutoFullscreen();
   setTimeout(() => hintEl.classList.add('hide'), 7000);
   // the readout is only useful if he knows it is there: one line, then gone
-  if (perfHintEl) {
+  if (perfHintEl && !CG) {
     // narrow phones clamp the pill's width, so the short form is used there
     // rather than letting the text end in an ellipsis
     const narrow = window.innerWidth < 400;
@@ -687,6 +707,7 @@ canvas.addEventListener('click', () => {
 input.onLockChange = (locked) => {
   if (!locked && !input.isTouch) {
     running = false;
+    if (cg) cg.gameplayStop();
     overlay.classList.remove('hide');
     startBtn.textContent = 'Click to resume';
   }
@@ -792,6 +813,7 @@ if (muteBtn) {
   muteBtn.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (cgMuted) return; // the portal has muted us; the button must not undo it
     audio.toggleMute();
     paint();
   });
@@ -833,7 +855,7 @@ if (fsBtn) {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) running = false;
+  if (document.hidden) { running = false; if (cg) cg.gameplayStop(); }
 });
 
 // ---- sensitivity sliders ----
