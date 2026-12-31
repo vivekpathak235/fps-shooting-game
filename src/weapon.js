@@ -133,34 +133,50 @@ function makeMats(surfaces = {}, plasticMaps = {}) {
 function buildOptic(M, y, z, size = 1) {
   const g = new THREE.Group();
   g.userData.optic = true;
-  // A flat annulus, not a solid tube: the aperture is a real hole in the
-  // geometry, so nothing behind the ring can fill the window and the target is
-  // never hidden. R is the window radius; at the ADS eye distance it reads as
-  // roughly a fifth of the frame height.
-  const R = 0.0075 * size;
-  const hole = 0.0061 * size;
-  const dark = new THREE.MeshBasicMaterial({ color: 0x2b3138, side: THREE.DoubleSide });
-  const rim = new THREE.MeshBasicMaterial({ color: 0x1b1f24, side: THREE.DoubleSide });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.022 * size, 0.008, 0.048), M.steelDark);
-  base.position.set(0, 0.062, z);
-  base.castShadow = true;
-  g.add(base);
-  const postH = Math.max(0.012, y - R - 0.066);
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.0036 * size, postH, 0.007), M.steelDark);
-  post.position.set(0, 0.066 + postH / 2, z);
-  g.add(post);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(hole, R, 30, 1), dark);
-  ring.position.set(0, y, z);
+  // A compact red dot, built the way one looks from behind: a front aperture
+  // with a real hole in it, a short tube body running back toward the eye, and
+  // two risers bolting it to the rail. The aperture is a flat annulus rather
+  // than a torus, so no surface can ever fill the window, and the dot itself is
+  // drawn in screen space by the HUD at dead centre.
+  const R = 0.0075 * size;          // window radius: about a fifth of the frame at ADS
+  const hole = 0.0061 * size;       // true aperture
+  const wall = 0.0016 * size;       // tube wall thickness
+  const tubeLen = 0.045 * size;     // housing length, back toward the eye
+  const matte = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.92, metalness: 0.15 });
+  const edge = new THREE.MeshBasicMaterial({ color: 0x0b0d10, side: THREE.DoubleSide });
+  // tube body, open at both ends so the aperture stays a hole
+  const tube = new THREE.Mesh(
+    new THREE.CylinderGeometry(R + wall, R + wall, tubeLen, 22, 1, true),
+    matte
+  );
+  tube.rotation.x = Math.PI / 2;
+  tube.position.set(0, y, z + tubeLen / 2);
+  g.add(tube);
+  // front aperture ring, matte black with a dark inner edge
+  const ring = new THREE.Mesh(new THREE.RingGeometry(hole, R + wall, 30, 1), edge);
+  ring.position.set(0, y, z + 0.0006);
   ring.userData.reticle = true;
   g.add(ring);
-  const outer = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.0017 * size, 30, 1), rim);
-  outer.position.set(0, y, z + 0.0008);
-  g.add(outer);
+  const bezel = new THREE.Mesh(new THREE.RingGeometry(R + wall, R + wall * 2.1, 30, 1), matte);
+  bezel.position.set(0, y, z + 0.0012);
+  g.add(bezel);
+  // rail clamp plus two risers, front and back, so the sight is bolted down
+  const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.021 * size, 0.007, 0.052 * size), M.steelDark);
+  clamp.position.set(0, 0.058, z + 0.02);
+  clamp.castShadow = true;
+  g.add(clamp);
+  const riserH = Math.max(0.008, y - R - wall - 0.0615);
+  for (const rz of [z - 0.004, z + tubeLen - 0.006]) {
+    const riser = new THREE.Mesh(new THREE.BoxGeometry(0.013 * size, riserH, 0.013 * size), M.steelDark);
+    riser.position.set(0, 0.0615 + riserH / 2, rz);
+    riser.castShadow = true;
+    g.add(riser);
+  }
   g.traverse((o) => { if (o.isMesh) o.userData.optic = true; });
   return { group: g, ring, y, z, radius: R };
 }
 
-const OPTIC_Y = 0.094; // height of the red-dot centre above the bore: a normal mount, not a riser
+const OPTIC_Y = 0.078; // height of the red-dot centre above the bore: a normal mount, not a riser
 
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CYL = (r1, r2, h, seg = 12) => new THREE.CylinderGeometry(r1, r2, h, seg);
