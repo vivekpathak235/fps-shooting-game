@@ -21,7 +21,7 @@ const ACCURACY_BONUS = 150;
 const ACCURACY_MIN = 0.4;
 
 export const MISSIONS = [
-  { id: 'checkpoint-valley', site: 'checkpoint-valley', name: 'Valley Checkpoint', brief: 'Clear the checkpoint', hostiles: 6, engageRange: 70 },
+  { id: 'checkpoint-valley', site: 'checkpoint-valley', name: 'Valley Checkpoint', brief: 'Clear the checkpoint', hostiles: 6, engageRange: 70, hold: 30 },
   { id: 'checkpoint-forest', site: 'checkpoint-forest', name: 'Blackpine Gate', brief: 'Clear the forest checkpoint', hostiles: 5, engageRange: 70 },
   { id: 'watchtower-crags', site: 'watchtower-crags', name: 'Crags Watchtower', brief: 'Capture the watchtower', hostiles: 5, engageRange: 70 },
   { id: 'camp-forest', site: 'camp-forest', name: 'Blackpine Camp', brief: 'Destroy the camp', hostiles: 6, engageRange: 70 },
@@ -162,6 +162,9 @@ export class Mission {
     const site = this.world.sites.find((s) => s.id === m.site);
     if (!site) return;
     this.state = 'travel';
+    this.holdT = 0;
+    this.holdDone = false;
+    this.holdWave = 0;
     this.kills = 0;
     this.headshots = 0;
     this.damageTaken = 0;
@@ -282,6 +285,9 @@ export class Mission {
     } else if (this.state === 'fight') {
       const left = Math.max(0, m.hostiles - this.kills);
       this.hud.text.textContent = narrow ? (left > 0 ? left + ' left' : 'Clear') : (left > 0 ? m.brief + ' — ' + left + ' left' : m.brief);
+    } else if (this.state === 'hold') {
+      const inZone = this.distanceToMarker() <= this.holdRadius;
+      this.hud.text.textContent = narrow ? '' : (inZone ? 'Hold the point' : 'Get back to the point');
     } else if (this.state === 'done') {
       this.hud.text.textContent = 'Complete';
     } else if (this.state === 'failed') {
@@ -297,6 +303,11 @@ export class Mission {
         this.hud.dist.style.color = this.trend === 'close' ? '#8fe36a' : this.trend === 'open' ? '#ff9c85' : '#9fb3c4';
       }
       else if (this.state === 'fight') this.hud.dist.textContent = Math.max(0, m.hostiles - this.kills) + ' left';
+      else if (this.state === 'hold') {
+        const inZone = d <= this.holdRadius;
+        this.hud.dist.textContent = (inZone ? '' : '↩ ') + this.holdLeft() + ' s';
+        this.hud.dist.style.color = inZone ? '#8fe36a' : '#ff9c85';
+      }
       else this.hud.dist.textContent = '';
     }
   }
@@ -367,7 +378,37 @@ export class Mission {
     if (this.state !== 'fight') return;
     if (this.kills < m.hostiles) return;
     if (this.enemies.list.some((e) => !e.dead)) return;
+    if (m.hold && !this.holdDone) return this.startHold();
     this.complete();
+  }
+
+  // second act: the site is clear, so you take it and hold it while a
+  // counterattack comes at you. The clock only runs while you are on the point.
+  startHold() {
+    const m = this.mission;
+    this.state = 'hold';
+    this.holdT = 0;
+    this.holdRadius = 16;
+    this.spawnCounterAttack(2, 0.9);
+    this.holdWave = 2;
+    this.enemies.combatOn = true;
+    this.paintObjective();
+    this.onStateChange(this.state);
+  }
+
+  // a light push, twice, so the hold is a fight and not a wait
+  spawnCounterAttack(n, phase) {
+    const site = this.markerPos;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + phase;
+      const r = 30 + (i % 2) * 6;
+      const p = this.world.freePoint(site.x + Math.cos(a) * r, site.z + Math.sin(a) * r, { maxR: 12 });
+      this.enemies.spawnAt(p.x, p.z);
+    }
+  }
+
+  holdLeft() {
+    return Math.max(0, Math.ceil((this.mission.hold || 0) - this.holdT));
   }
 
   computeScore(success) {
@@ -543,6 +584,18 @@ export class Mission {
       if (this.distanceToMarker() <= this.mission.engageRange * 0.6) this.spawnWave();
     } else if (this.state === 'fight') {
       if (this.enemies.list.every((e) => e.dead)) this.checkComplete();
+    } else if (this.state === 'hold') {
+      const inZone = this.distanceToMarker() <= this.holdRadius;
+      if (inZone) this.holdT = Math.min(this.mission.hold || 0, this.holdT + dt);
+      if (this.holdT >= (this.mission.hold || 0) * 0.5 && this.holdWave < 4) {
+        this.spawnCounterAttack(2, 2.4);
+        this.holdWave = 4;
+      }
+      this.paintObjective();
+      if (this.holdT >= (this.mission.hold || 0)) {
+        this.holdDone = true;
+        this.complete();
+      }
     }
 
     if (this.dmgTimer > 0) {
