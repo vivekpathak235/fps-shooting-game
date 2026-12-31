@@ -21,14 +21,16 @@ const ACCURACY_BONUS = 150;
 const ACCURACY_MIN = 0.4;
 
 export const MISSIONS = [
-  {
-    id: 'valley-checkpoint',
-    site: 'checkpoint-valley',
-    name: 'Valley Checkpoint',
-    brief: 'Clear the checkpoint',
-    hostiles: 6,
-    engageRange: 70,
-  },
+  { id: 'checkpoint-valley', site: 'checkpoint-valley', name: 'Valley Checkpoint', brief: 'Clear the checkpoint', hostiles: 6, engageRange: 70 },
+  { id: 'checkpoint-forest', site: 'checkpoint-forest', name: 'Blackpine Gate', brief: 'Clear the forest checkpoint', hostiles: 5, engageRange: 70 },
+  { id: 'watchtower-crags', site: 'watchtower-crags', name: 'Crags Watchtower', brief: 'Capture the watchtower', hostiles: 5, engageRange: 70 },
+  { id: 'camp-forest', site: 'camp-forest', name: 'Blackpine Camp', brief: 'Destroy the camp', hostiles: 6, engageRange: 70 },
+  { id: 'settlement-plains', site: 'settlement-plains', name: 'Plains Settlement', brief: 'Reach the ally in the settlement', hostiles: 6, engageRange: 80 },
+  { id: 'bunker-alpine', site: 'bunker-alpine', name: 'Alpine Bunker', brief: 'Recover the intel at the bunker', hostiles: 5, engageRange: 70 },
+  { id: 'ruins-ridge', site: 'ruins-ridge', name: 'Ridgeline Ruins', brief: 'Eliminate the patrol at the ruins', hostiles: 4, engageRange: 70 },
+  { id: 'depot-ridge', site: 'depot-ridge', name: 'Ridge Depot', brief: 'Defend the depot', hostiles: 6, engageRange: 70 },
+  { id: 'convoy-crags', site: 'convoy-crags', name: 'Abandoned Convoy', brief: 'Recover the cargo at the convoy', hostiles: 5, engageRange: 70 },
+  { id: 'rolled-plains', site: 'rolled-plains', name: 'Rolled Truck', brief: 'Investigate the rolled truck', hostiles: 4, engageRange: 70 },
 ];
 
 function el(id) {
@@ -63,6 +65,9 @@ export class Mission {
       title: el('objTitle'),
       text: el('objText'),
       dist: el('objDist'),
+      bearing: el('objBearing'),
+      arrow: el('objArrow'),
+      arrowText: el('objArrow') ? el('objArrow').querySelector('b') : null,
       fill: el('healthFill'),
       num: el('healthNum'),
       dmg: el('dmgDir'),
@@ -72,13 +77,24 @@ export class Mission {
       resRows: el('resRows'),
       resMedals: el('resMedals'),
       retry: el('resRetry'),
+      next: el('resNext'),
       menu: el('resMenu'),
+      list: el('missions'),
+      grid: el('misGrid'),
+      listClose: el('misClose'),
     };
+    // distance trend: sampled about once a second and only flipped when the
+    // change is real, so walking across the line does not make it flicker
+    this.trendT = 0;
+    this.trendRef = null;
+    this.trend = 'flat';
     this.dmgTimer = 0;
     this.dmgAngle = 0;
 
     if (this.hud.retry) this.hud.retry.addEventListener('click', () => this.restart());
-    if (this.hud.menu) this.hud.menu.addEventListener('click', () => this.toMenu());
+    if (this.hud.next) this.hud.next.addEventListener('click', () => this.next());
+    if (this.hud.menu) this.hud.menu.addEventListener('click', () => this.openList());
+    if (this.hud.listClose) this.hud.listClose.addEventListener('click', () => this.closeList());
   }
 
   get mission() {
@@ -134,7 +150,8 @@ export class Mission {
     this.marker = null;
   }
 
-  start() {
+  start(index) {
+    if (typeof index === 'number') this.index = Math.max(0, Math.min(MISSIONS.length - 1, index));
     // the automated suites run with ?nofs=1: that is a test-only flag, and it
     // also keeps the mission out of their way so they measure movement, map,
     // touch and vehicle behaviour on their own terms
@@ -169,6 +186,51 @@ export class Mission {
     this.start();
   }
 
+  next() {
+    if (this.index + 1 < MISSIONS.length) {
+      if (this.hud.results) this.hud.results.classList.remove('on');
+      this.start(this.index + 1);
+      if (this.onRestart) this.onRestart();
+    } else {
+      this.openList();
+    }
+  }
+
+  // the mission list: ten destinations with the best score and medal reached on
+  // each, so there is a reason to go back to one you did badly on
+  buildList() {
+    if (!this.hud.grid) return;
+    this.hud.grid.innerHTML = MISSIONS.map((m, i) => {
+      const best = this.readBest(m.id);
+      const medal = best && best.medal ? ' ' + '★'.repeat(best.medal) : '';
+      const score = best ? best.score : '—';
+      return '<button class="mis" data-i="' + i + '"><b>' + m.name + '</b><span>' + m.brief + '</span><em>best ' + score + medal + '</em></button>';
+    }).join('');
+    this.hud.grid.querySelectorAll('.mis').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const i = Number(btn.getAttribute('data-i'));
+        this.closeList();
+        if (this.hud.results) this.hud.results.classList.remove('on');
+        if (this.onRestart) this.onRestart();
+        this.start(i);
+      });
+    });
+  }
+
+  openList() {
+    this.buildList();
+    if (this.hud.results) this.hud.results.classList.remove('on');
+    if (this.hud.list) this.hud.list.classList.add('on');
+    this.state = 'idle';
+    this.clearMarker();
+    this.enemies.combatOn = false;
+    if (this.onMenu) this.onMenu();
+  }
+
+  closeList() {
+    if (this.hud.list) this.hud.list.classList.remove('on');
+  }
+
   toMenu() {
     if (this.hud.results) this.hud.results.classList.remove('on');
     this.state = 'idle';
@@ -186,13 +248,14 @@ export class Mission {
 
   paintObjective() {
     const m = this.mission;
+    const narrow = window.innerWidth < 560;
     if (!this.hud.title || !this.hud.text) return;
     this.hud.title.textContent = m.name.toUpperCase();
     if (this.state === 'travel') {
-      this.hud.text.textContent = 'Reach ' + m.name;
+      this.hud.text.textContent = narrow ? '' : 'Reach ' + m.name;
     } else if (this.state === 'fight') {
       const left = Math.max(0, m.hostiles - this.kills);
-      this.hud.text.textContent = left > 0 ? m.brief + ' — ' + left + ' left' : m.brief;
+      this.hud.text.textContent = narrow ? (left > 0 ? left + ' left' : 'Clear') : (left > 0 ? m.brief + ' — ' + left + ' left' : m.brief);
     } else if (this.state === 'done') {
       this.hud.text.textContent = 'Complete';
     } else if (this.state === 'failed') {
@@ -201,7 +264,14 @@ export class Mission {
       this.hud.text.textContent = m.brief;
     }
     if (this.hud.dist) {
-      this.hud.dist.textContent = this.state === 'travel' ? Math.round(this.distanceToMarker()) + ' m' : '';
+      const d = this.distanceToMarker();
+      if (this.state === 'travel') {
+        const arrow = this.trend === 'close' ? ' ↓' : this.trend === 'open' ? ' ↑' : '';
+        this.hud.dist.textContent = Math.round(d) + ' m' + arrow;
+        this.hud.dist.style.color = this.trend === 'close' ? '#8fe36a' : this.trend === 'open' ? '#ff9c85' : '#9fb3c4';
+      }
+      else if (this.state === 'fight') this.hud.dist.textContent = Math.max(0, m.hostiles - this.kills) + ' left';
+      else this.hud.dist.textContent = '';
     }
   }
 
@@ -357,8 +427,82 @@ export class Mission {
     this.finish(false);
   }
 
+  // Where the objective is, on screen: the in-world diamond when it is in view,
+  // an arrow clamped to the screen edge when it is not, and a bearing arrow in
+  // the objective pill so the direction is readable even at a glance. Clamped
+  // inside a safe band so it never sits under the touch controls.
+  updateIndicator() {
+    const show = (this.state === 'travel' || this.state === 'fight') && this.marker;
+    if (!show) {
+      if (this.hud.arrow) this.hud.arrow.classList.remove('on');
+      return;
+    }
+    const v = this.markerPos.clone();
+    v.y += 5.2;
+    v.project(this.camera);
+    const behind = v.z > 1;
+    let x = v.x;
+    let y = v.y;
+    if (behind) {
+      x = -x;
+      y = -y;
+    }
+    const onScreen = !behind && Math.abs(x) < 0.9 && Math.abs(y) < 0.82;
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const portrait = H > W;
+    // keep clear of the stick and the buttons: side margins, and a lower bound
+    // above the touch cluster in portrait
+    const mX = portrait ? 0.16 : 0.1;
+    const topM = 0.16;
+    const botM = portrait ? 0.52 : 0.3;
+    if (this.hud.arrow) {
+      if (onScreen) {
+        this.hud.arrow.classList.remove('on');
+      } else {
+        const cx = Math.max(mX, Math.min(1 - mX, (x + 1) / 2));
+        const cy = Math.max(topM, Math.min(1 - botM, (1 - y) / 2));
+        this.hud.arrow.classList.add('on');
+        this.hud.arrow.style.left = (cx * W).toFixed(0) + 'px';
+        this.hud.arrow.style.top = (cy * H).toFixed(0) + 'px';
+        const ang = Math.atan2(x, y) * 180 / Math.PI; // screen-space, 0 = up
+        const glyph = this.hud.arrow.firstElementChild;
+        if (glyph) glyph.style.transform = 'rotate(' + (-ang + 180).toFixed(0) + 'deg)';
+        if (this.hud.arrowText) this.hud.arrowText.textContent = Math.round(this.distanceToMarker()) + ' m';
+      }
+    }
+    // bearing arrow inside the objective pill: rotate by the angle between the
+    // camera's forward direction and the direction to the marker
+    if (this.hud.bearing) {
+      const dx = this.markerPos.x - this.player.pos.x;
+      const dz = this.markerPos.z - this.player.pos.z;
+      const worldAng = Math.atan2(dx, dz);
+      let rel = (worldAng - this.player.yaw) * 180 / Math.PI;
+      rel = ((rel + 540) % 360) - 180;
+      this.hud.bearing.style.transform = 'rotate(' + (-rel).toFixed(0) + 'deg)';
+    }
+  }
+
+  // closing or opening: compare against the distance a second ago, not the last
+  // frame, and ignore changes smaller than two metres
+  updateTrend(dt) {
+    this.trendT += dt;
+    if (this.trendT < 1.0) return;
+    this.trendT = 0;
+    const d = this.distanceToMarker();
+    if (this.trendRef != null) {
+      const delta = d - this.trendRef;
+      if (delta <= -2) this.trend = 'close';
+      else if (delta >= 2) this.trend = 'open';
+      else this.trend = 'flat';
+    }
+    this.trendRef = d;
+  }
+
   update(dt) {
     if (this.state === 'idle') return;
+    this.updateIndicator();
+    if (this.state === 'travel') this.updateTrend(dt);
     if (this.state === 'travel' || this.state === 'fight') this.elapsed += dt;
 
     if (this.marker && this.markerSpin) {

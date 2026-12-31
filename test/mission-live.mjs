@@ -1,0 +1,27 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1100, height: 620 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+await p.goto((process.env.URL || 'http://localhost:4192/') + '?t=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.waitForFunction("!document.getElementById('start').disabled", { timeout: 60000 });
+await p.click('#start');
+await sleep(600);
+const info = await p.evaluate(() => {
+  const f = window.__fps;
+  const site = f.world.sites.find((s) => s.id === 'checkpoint-valley');
+  f.setPos(site.x + 2, site.z + 26);
+  const yaw = Math.atan2(-(site.x - (site.x + 2)), -(site.z - (site.z + 26)));
+  f.look(yaw, -0.02);
+  f.advance(3.2);
+  f.renderOnce();
+  const st = f.state();
+  return { hp: st.health, enemies: f.enemies.list.filter((e) => !e.dead).length, tracers: f.enemies.tracers.length, state: f.mission.state };
+});
+await sleep(200);
+await p.screenshot({ path: '/downloads/mission-live.png' });
+console.log(JSON.stringify({ info, errs: errs.slice(0, 2) }));
+await b.close();

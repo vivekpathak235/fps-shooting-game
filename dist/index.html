@@ -301,14 +301,60 @@
   #resButtons button{flex:1;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
     background:rgba(255,255,255,.08);color:#fff;font:700 13px/1 ui-sans-serif,system-ui;cursor:pointer}
   #resButtons button:hover{background:rgba(255,255,255,.16)}
+
+  #missions{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,9,12,.78);z-index:22;backdrop-filter:blur(3px)}
+  #missions.on{display:grid}
+  #misPanel{width:min(94vw,620px);max-height:86vh;overflow:auto;padding:20px;border-radius:16px;background:rgba(14,19,24,.96);
+    border:1px solid rgba(255,255,255,.12);color:#eaf2f8;font:500 14px/1.45 ui-sans-serif,system-ui}
+  #misPanel h2{margin:0 0 14px;font:800 17px/1.2 ui-sans-serif,system-ui;letter-spacing:.06em;color:#ffd479;text-align:center}
+  #misGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  @media (max-width:520px){#misGrid{grid-template-columns:1fr}}
+  .mis{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:10px;text-align:left;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#eaf2f8;font:600 13px/1.3 ui-sans-serif,system-ui}
+  .mis:hover{background:rgba(255,255,255,.13)}
+  .mis b{font-weight:800;font-size:13px}
+  .mis span{font-weight:500;font-size:11.5px;color:#a9bccb}
+  .mis em{font-style:normal;font-size:11px;color:#ffd479;font-weight:700}
+  #misFoot{display:flex;justify-content:center;margin-top:14px}
+  #misFoot button{padding:9px 22px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);
+    color:#fff;font:700 13px/1 ui-sans-serif,system-ui;cursor:pointer}
+
+  /* objective bearing arrow inside the pill, and the off-screen edge marker */
+  #objBearing{display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;color:#ffd479;
+    font-size:13px;transform-origin:50% 50%;transition:transform .12s linear}
+  #objArrow{position:fixed;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;
+    padding:6px 9px;border-radius:999px;background:rgba(12,16,20,.66);border:1px solid rgba(255,212,121,.5);
+    color:#ffd479;font:800 11px/1 ui-monospace,monospace;pointer-events:none;z-index:10;
+    transform:translate(-50%,-50%)}
+  #objArrow.on{display:flex}
+  #objArrow i{display:block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;
+    border-bottom:11px solid #ffd479}
+
+  /* portrait / narrow phones: the objective pill moves to the left so it cannot
+     reach the ammo block, the brief truncates instead of wrapping, and health
+     moves up out from under the joystick */
+  @media (max-width:560px){
+    #objective{left:calc(10px + env(safe-area-inset-left));transform:none;
+      max-width:calc(100vw - 118px);padding:5px 9px;gap:6px;font-size:11px;flex-wrap:nowrap;overflow:hidden}
+    #objective b{font-size:10.5px;letter-spacing:.02em;white-space:nowrap}
+    #objective span{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+    #objective em{font-size:10.5px;white-space:nowrap;flex:0 0 auto}
+    #objBearing{width:11px;height:11px;font-size:11px;line-height:11px;flex:0 0 auto}
+    #healthWrap{bottom:auto;top:calc(46px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));gap:6px}
+    #healthBar{width:104px;height:8px}
+    #healthNum{font-size:11px;min-width:26px}
+    #perfHint{top:calc(66px + env(safe-area-inset-top));font-size:11px}
+    #fps{top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+  }
 </style>
-  <script type="module" crossorigin src="./assets/index-DVhouT-q.js"></script>
+  <script type="module" crossorigin src="./assets/index-DGkIxu84.js"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
 
   <div id="hud">
-    <div id="objective"><b id="objTitle">OBJECTIVE</b><span id="objText">Reach Valley Checkpoint</span><em id="objDist"></em></div>
+    <div id="objective"><em id="objBearing">▲</em><b id="objTitle">OBJECTIVE</b><span id="objText">Reach Valley Checkpoint</span><em id="objDist"></em></div>
+    <div id="objArrow"><i></i><b>0 m</b></div>
     <div id="healthWrap"><div id="healthBar"><i id="healthFill"></i></div><span id="healthNum">100</span></div>
     <div id="dmgDir" aria-hidden="true"><i></i></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
@@ -361,13 +407,20 @@
     <div class="tbtn" id="btnBrake">BRAKE</div>
     <div class="tbtn" id="btnCam">CAM</div>
     <div class="tbtn" id="btnMode">4WD</div>
+  <div id="missions">
+    <div id="misPanel">
+      <h2>MISSIONS</h2>
+      <div id="misGrid"></div>
+      <div id="misFoot"><button id="misClose">Close</button></div>
+    </div>
+  </div>
   <div id="results">
     <div id="resPanel">
       <h2 id="resTitle">MISSION COMPLETE</h2>
       <div id="resScore">0</div>
       <ul id="resRows"></ul>
       <div id="resMedals"></div>
-      <div id="resButtons"><button id="resRetry">Retry</button><button id="resMenu">Menu</button></div>
+      <div id="resButtons"><button id="resRetry">Retry</button><button id="resNext">Next</button><button id="resMenu">Missions</button></div>
     </div>
   </div>
   <div id="overlay">

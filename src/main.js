@@ -212,9 +212,9 @@ async function main() {
       enemies.ambientOn = false;
     },
     onMenu: () => {
+      // the mission list is the menu: the start panel would cover it
       running = false;
-      overlay.classList.remove('hide');
-      startBtn.textContent = input.isTouch ? 'Tap to play' : 'Click to play';
+      overlay.classList.add('hide');
     },
   });
   enemies.onKillCb = (enemy, headshot) => { if (mission) mission.onKill(headshot); };
