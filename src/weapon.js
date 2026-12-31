@@ -133,33 +133,34 @@ function makeMats(surfaces = {}, plasticMaps = {}) {
 function buildOptic(M, y, z, size = 1) {
   const g = new THREE.Group();
   g.userData.optic = true;
-  const R = 0.0035 * size; // small window: about 9% of frame height at the ADS eye distance
-  const dark = new THREE.MeshBasicMaterial({ color: 0x2b3138 });
-  const rim = new THREE.MeshBasicMaterial({ color: 0x1b1f24 });
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.028 * size, 0.01, 0.052), M.steelDark);
+  // A flat annulus, not a solid tube: the aperture is a real hole in the
+  // geometry, so nothing behind the ring can fill the window and the target is
+  // never hidden. R is the window radius; at the ADS eye distance it reads as
+  // roughly a fifth of the frame height.
+  const R = 0.0075 * size;
+  const hole = 0.0061 * size;
+  const dark = new THREE.MeshBasicMaterial({ color: 0x2b3138, side: THREE.DoubleSide });
+  const rim = new THREE.MeshBasicMaterial({ color: 0x1b1f24, side: THREE.DoubleSide });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.022 * size, 0.008, 0.048), M.steelDark);
   base.position.set(0, 0.062, z);
   base.castShadow = true;
   g.add(base);
-  const postH = Math.max(0.014, y - 0.067);
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.004 * size, postH, 0.007), M.steelDark);
-  post.position.set(0, 0.067 + postH / 2, z);
+  const postH = Math.max(0.012, y - R - 0.066);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.0036 * size, postH, 0.007), M.steelDark);
+  post.position.set(0, 0.066 + postH / 2, z);
   g.add(post);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.0062 * size, 0.007, 0.016), dark);
-  body.position.set(0, y - R - 0.0045, z + 0.004);
-  g.add(body);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.0011 * size, 6, 18), dark);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(hole, R, 30, 1), dark);
   ring.position.set(0, y, z);
   ring.userData.reticle = true;
   g.add(ring);
-  const outer = new THREE.Mesh(new THREE.TorusGeometry(R + 0.0011 * size, 0.0007 * size, 4, 18), rim);
-  outer.position.set(0, y, z + 0.0004);
+  const outer = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.0017 * size, 30, 1), rim);
+  outer.position.set(0, y, z + 0.0008);
   g.add(outer);
   g.traverse((o) => { if (o.isMesh) o.userData.optic = true; });
-  ring.userData.reticle = true;
   return { group: g, ring, y, z, radius: R };
 }
 
-const OPTIC_Y = 0.105; // height of the red-dot centre above the bore: a normal mount, not a riser
+const OPTIC_Y = 0.094; // height of the red-dot centre above the bore: a normal mount, not a riser
 
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CYL = (r1, r2, h, seg = 12) => new THREE.CylinderGeometry(r1, r2, h, seg);
