@@ -34,6 +34,14 @@ export class Player {
     this.fallSpeed = 0;
     this.surface = 'grass';
 
+    // health: the mission layer owns the score, the player just carries the
+    // damage. Protection is a short window after (re)starting so nobody is shot
+    // before they can move.
+    this.maxHealth = 100;
+    this.health = 100;
+    this.dead = false;
+    this.protectT = 0;
+
     // camera feel: shake impulse, landing punch, speed-driven FOV
     this.shakeAmp = 0;
     this.shakeT = 0;
@@ -150,7 +158,27 @@ export class Player {
     }
   }
 
+  get protectedNow() {
+    return this.protectT > 0;
+  }
+
+  resetHealth(protectFor = 2.5) {
+    this.health = this.maxHealth;
+    this.dead = false;
+    this.protectT = protectFor;
+  }
+
+  // returns the damage actually taken, so the caller can score it
+  damage(amount, fromPos) {
+    if (this.dead || this.protectT > 0) return 0;
+    const before = this.health;
+    this.health = Math.max(0, this.health - amount);
+    if (this.health <= 0) this.dead = true;
+    return before - this.health;
+  }
+
   update(dt) {
+    if (this.protectT > 0) this.protectT = Math.max(0, this.protectT - dt);
     const look = this.input.consumeLook();
     this.lastLook = look;
 

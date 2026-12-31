@@ -67,6 +67,17 @@ class Enemy {
     this.speed = 1.45 + Math.random() * 0.45;
     this.knock = new THREE.Vector3();
 
+    // combat: they close to a standoff, aim, then fire a short burst. The aim
+    // delay is the window the player gets to react.
+    this.detectRange = 30;
+    this.standoff = 10 + Math.random() * 4;
+    this.aimT = -Math.random() * 1.2; // stagger, so a squad does not volley as one
+    this.fireT = 0;
+    this.burstLeft = 0;
+    this.burstT = 0;
+    this.muzzle = new THREE.Vector3();
+    this.aiming = false;
+
     const g = new THREE.Group();
     this.group = g;
 
@@ -104,7 +115,7 @@ class Enemy {
     return !this.dead;
   }
 
-  damage(amount, from) {
+  damage(amount, from, headshot = false) {
     if (this.dead) return false;
     this.health -= amount;
     this.flash = 1;
@@ -112,16 +123,16 @@ class Enemy {
     if (push.lengthSq() > 0.0001) push.normalize().multiplyScalar(0.55);
     this.knock.add(push);
     if (this.health <= 0) {
-      this.die();
+      this.die(headshot);
       return true;
     }
     return false;
   }
 
-  die() {
+  die(headshot = false) {
     this.dead = true;
     this.dying = 0;
-    this.manager.onKill(this);
+    this.manager.onKill(this, headshot);
   }
 
   update(dt, player) {
@@ -138,7 +149,35 @@ class Enemy {
 
     const toPlayer = new THREE.Vector3(player.pos.x - this.pos.x, 0, player.pos.z - this.pos.z);
     const dist = toPlayer.length();
-    if (dist > 1.6) {
+    const engaged = dist <= this.detectRange && this.manager.combatOn;
+    if (engaged) {
+      // hold at standoff and shoot; only walk in while still too far
+      this.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+      if (dist > this.standoff) {
+        const step = toPlayer.clone().normalize().multiplyScalar(this.speed * dt);
+        this.pos.x += step.x;
+        this.pos.z += step.z;
+        this.aiming = false;
+      } else {
+        this.aiming = true;
+        this.aimT += dt;
+        if (this.aimT >= 1.1) {
+          if (this.burstLeft <= 0) {
+            this.burstLeft = 2;
+            this.burstT = 0;
+          }
+          this.burstT -= dt;
+          if (this.burstLeft > 0 && this.burstT <= 0) {
+            this.burstLeft--;
+            this.burstT = 0.14;
+            this.manager.enemyFire(this, player, dist);
+          }
+          if (this.burstLeft <= 0 && this.burstT <= -1.6) {
+            this.aimT = 0; // full re-aim before the next burst
+          }
+        }
+      }
+    } else if (dist > 1.6) {
       toPlayer.normalize();
       // slight weave so they do not walk in a perfect line
       const weave = Math.sin(performance.now() * 0.0012 + this.phase) * 0.22;
@@ -157,8 +196,11 @@ class Enemy {
     }
 
     this.resolveCollisions();
-    this.pos.x = clamp(this.pos.x, -88, 88);
-    this.pos.z = clamp(this.pos.z, -88, 88);
+    // the world is 292 m across now, so the old +/-88 clamp would drag every
+    // enemy back into the middle of the map
+    const lim = (this.world.bounds || 146) - 6;
+    this.pos.x = clamp(this.pos.x, -lim, lim);
+    this.pos.z = clamp(this.pos.z, -lim, lim);
     this.pos.y = this.world.groundHeightAt(this.pos.x, this.pos.z);
 
     // walk cycle
@@ -225,6 +267,11 @@ export class Enemies {
     this.rng = mulberry32(4242);
     this.targets = [];
     this.onKillSound = true;
+    this.combatOn = false;
+    this.ambientOn = true; // mission mode turns the wandering spawner off
+    this.onPlayerHit = null;
+    this.tracers = [];
+    this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.9, depthWrite: false });
   }
 
   get aliveCount() {
@@ -252,7 +299,7 @@ export class Enemies {
       const d = minDist + this.rng() * (maxDist - minDist);
       const x = player.pos.x + Math.cos(a) * d;
       const z = player.pos.z + Math.sin(a) * d;
-      const lim = (this.world.bounds || 84) - 8;
+      const lim = (this.world.bounds || 146) - 8;
       if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
       let blocked = false;
       for (const b of this.world.colliders) {
@@ -292,8 +339,47 @@ export class Enemies {
     return e;
   }
 
-  onKill() {
+  // A burst round from an enemy: a visible tracer from their muzzle toward the
+  // player, and a chance to hit that falls off with range and rises while the
+  // player stands still. Damage is small so a firefight is survivable.
+  enemyFire(enemy, player, dist) {
+    const from = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.35, enemy.pos.z);
+    const to = new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z);
+    const dir = to.clone().sub(from);
+    const len = dir.length();
+    if (len > 0.01) {
+      const geo = new THREE.BoxGeometry(0.035, 0.035, len);
+      const m = new THREE.Mesh(geo, this.tracerMat.clone());
+      m.position.copy(from).addScaledVector(dir, 0.5);
+      m.lookAt(to);
+      this.scene.add(m);
+      this.tracers.push({ mesh: m, life: 0.11 });
+    }
+    const moving = player.horizontalSpeed > 1.2;
+    const hitChance = Math.max(0.08, 0.3 - Math.max(0, dist - 8) * 0.006) * (moving ? 0.55 : 1);
+    if (Math.random() < hitChance) {
+      if (this.onPlayerHit) this.onPlayerHit(4, from);
+    }
+    if (this.onShotSound) this.onShotSound(from, player.pos);
+  }
+
+  updateTracers(dt) {
+    for (let i = this.tracers.length - 1; i >= 0; i--) {
+      const t = this.tracers[i];
+      t.life -= dt;
+      t.mesh.material.opacity = Math.max(0, t.life / 0.11) * 0.9;
+      if (t.life <= 0) {
+        this.scene.remove(t.mesh);
+        t.mesh.geometry.dispose();
+        t.mesh.material.dispose();
+        this.tracers.splice(i, 1);
+      }
+    }
+  }
+
+  onKill(enemy, headshot = false) {
     this.kills++;
+    if (this.onKillCb) this.onKillCb(enemy, headshot);
     this.spawnTimer = Math.min(this.spawnTimer, this.killDelay());
   }
 
@@ -303,7 +389,10 @@ export class Enemies {
     while (obj && !obj.userData.enemy) obj = obj.parent;
     const enemy = obj && obj.userData.enemy;
     if (!enemy || enemy.dead) return false;
-    const killed = enemy.damage(damage, hit.point);
+    // headshots: the head sits above the shoulders, so the hit height relative
+    // to the enemy's feet is enough until the model gets a real head mesh
+    const headshot = hit.point.y > enemy.pos.y + 1.42;
+    const killed = enemy.damage(damage, hit.point, headshot);
     if (killed) {
       audio.impact();
     } else {
@@ -313,11 +402,12 @@ export class Enemies {
   }
 
   update(dt, player) {
+    this.updateTracers(dt);
     if (this.started) {
       this.spawnTimer -= dt;
       this.ambientTimer -= dt;
     }
-    if (this.started && this.aliveCount < this.maxAlive) {
+    if (this.ambientOn && this.started && this.aliveCount < this.maxAlive) {
       if (this.spawnTimer <= 0) {
         this.spawn(player);
         this.spawnTimer = this.killDelay();
@@ -354,10 +444,15 @@ export class Enemies {
       kills: this.kills,
       positions: this.list.filter((e) => !e.dead).map((e) => [e.pos.x, e.pos.y, e.pos.z]),
       health: this.list.filter((e) => !e.dead).map((e) => e.health),
+      aiming: this.list.filter((e) => !e.dead && e.aiming).length,
+      combat: this.combatOn,
     };
   }
 
   reset() {
+    this.combatOn = false;
+    for (const t of this.tracers) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); }
+    this.tracers = [];
     for (const e of this.list) e.dispose();
     this.list = [];
     this.targets = [];

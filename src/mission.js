@@ -1,0 +1,381 @@
+// One mission, start to finish: an objective the player is given on screen, a
+// marker in the world with the distance to it, hostiles that spawn at the site
+// rather than around the player, a score with medals, and a results screen with
+// a stored best.
+//
+// The scoring is deliberately simple and readable on the results panel:
+//   kill 100, headshot 150 (not stacked on the kill), mission complete 500,
+//   time bonus 2 per second under five minutes, no-damage bonus 250,
+//   accuracy bonus 150 when at least 40% of shots hit.
+// Best score and best medal per mission live in localStorage under
+// fps.mission.best.<id>.
+
+import * as THREE from 'three';
+
+const KILL = 100;
+const HEADSHOT = 150;
+const COMPLETE = 500;
+const TIME_PAR = 300; // seconds; time bonus counts down from here
+const NO_DAMAGE = 250;
+const ACCURACY_BONUS = 150;
+const ACCURACY_MIN = 0.4;
+
+export const MISSIONS = [
+  {
+    id: 'valley-checkpoint',
+    site: 'checkpoint-valley',
+    name: 'Valley Checkpoint',
+    brief: 'Clear the checkpoint',
+    hostiles: 6,
+    engageRange: 70,
+  },
+];
+
+function el(id) {
+  return document.getElementById(id);
+}
+
+export class Mission {
+  constructor({ world, player, enemies, weapons, camera, scene, onStateChange }) {
+    this.world = world;
+    this.player = player;
+    this.enemies = enemies;
+    this.weapons = weapons;
+    this.camera = camera;
+    this.scene = scene;
+    this.onStateChange = onStateChange || (() => {});
+
+    this.index = 0;
+    this.state = 'idle'; // idle | travel | fight | done | failed
+    this.kills = 0;
+    this.headshots = 0;
+    this.damageTaken = 0;
+    this.startedAt = 0;
+    this.elapsed = 0;
+    this.spawned = 0;
+    this.target = null;
+
+    this.marker = null;
+    this.markerPos = new THREE.Vector3();
+    this.hud = {
+      title: el('objTitle'),
+      text: el('objText'),
+      dist: el('objDist'),
+      fill: el('healthFill'),
+      num: el('healthNum'),
+      dmg: el('dmgDir'),
+      results: el('results'),
+      resTitle: el('resTitle'),
+      resScore: el('resScore'),
+      resRows: el('resRows'),
+      resMedals: el('resMedals'),
+      retry: el('resRetry'),
+      menu: el('resMenu'),
+    };
+    this.dmgTimer = 0;
+    this.dmgAngle = 0;
+
+    if (this.hud.retry) this.hud.retry.addEventListener('click', () => this.restart());
+    if (this.hud.menu) this.hud.menu.addEventListener('click', () => this.toMenu());
+  }
+
+  get mission() {
+    return MISSIONS[this.index] || MISSIONS[0];
+  }
+
+  bestKey(id = this.mission.id) {
+    return 'fps.mission.best.' + id;
+  }
+
+  readBest(id) {
+    try {
+      const raw = localStorage.getItem(this.bestKey(id));
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  writeBest(rec) {
+    try {
+      localStorage.setItem(this.bestKey(this.mission.id), JSON.stringify(rec));
+    } catch (_) {
+      /* private mode */
+    }
+  }
+
+  buildMarker() {
+    this.clearMarker();
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd479, transparent: true, opacity: 0.9, depthWrite: false });
+    const diamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), mat);
+    diamond.position.y = 5.2;
+    g.add(diamond);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd479, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.8, 28), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    g.add(ring);
+    g.position.copy(this.markerPos);
+    this.scene.add(g);
+    this.marker = g;
+    this.markerSpin = { diamond, ring };
+  }
+
+  clearMarker() {
+    if (!this.marker) return;
+    this.scene.remove(this.marker);
+    this.marker.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) o.material.dispose();
+    });
+    this.marker = null;
+  }
+
+  start() {
+    const m = this.mission;
+    const site = this.world.sites.find((s) => s.id === m.site);
+    if (!site) return;
+    this.state = 'travel';
+    this.kills = 0;
+    this.headshots = 0;
+    this.damageTaken = 0;
+    this.spawned = 0;
+    this.startedAt = performance.now();
+    this.elapsed = 0;
+    this.markerPos.set(site.x, site.y, site.z);
+    this.buildMarker();
+    this.player.resetHealth();
+    this.enemies.reset();
+    this.enemies.started = false;
+    this.enemies.ambientOn = false; // hostiles come from the mission, not from a wanderer
+    if (this.hud.results) this.hud.results.classList.remove('on');
+    this.paintObjective();
+    this.paintHealth();
+    this.onStateChange(this.state);
+  }
+
+  restart() {
+    if (this.hud.results) this.hud.results.classList.remove('on');
+    this.start();
+  }
+
+  toMenu() {
+    if (this.hud.results) this.hud.results.classList.remove('on');
+    this.state = 'idle';
+    this.clearMarker();
+    this.onStateChange('menu');
+  }
+
+  distanceToMarker() {
+    const dx = this.player.pos.x - this.markerPos.x;
+    const dz = this.player.pos.z - this.markerPos.z;
+    return Math.hypot(dx, dz);
+  }
+
+  paintObjective() {
+    const m = this.mission;
+    if (!this.hud.title || !this.hud.text) return;
+    this.hud.title.textContent = m.name.toUpperCase();
+    if (this.state === 'travel') {
+      this.hud.text.textContent = 'Reach ' + m.name;
+    } else if (this.state === 'fight') {
+      const left = Math.max(0, m.hostiles - this.kills);
+      this.hud.text.textContent = left > 0 ? m.brief + ' — ' + left + ' left' : m.brief;
+    } else if (this.state === 'done') {
+      this.hud.text.textContent = 'Complete';
+    } else if (this.state === 'failed') {
+      this.hud.text.textContent = 'You were killed';
+    } else {
+      this.hud.text.textContent = m.brief;
+    }
+    if (this.hud.dist) {
+      this.hud.dist.textContent = this.state === 'travel' ? Math.round(this.distanceToMarker()) + ' m' : '';
+    }
+  }
+
+  paintHealth() {
+    const hp = Math.max(0, Math.round(this.player.health));
+    const max = this.player.maxHealth || 100;
+    if (this.hud.fill) {
+      this.hud.fill.style.width = Math.max(0, Math.min(100, (hp / max) * 100)) + '%';
+      this.hud.fill.classList.toggle('low', hp <= 35);
+    }
+    if (this.hud.num) this.hud.num.textContent = String(hp);
+  }
+
+  showDamage(fromPos) {
+    this.dmgTimer = 0.9;
+    if (fromPos) {
+      const dx = fromPos.x - this.player.pos.x;
+      const dz = fromPos.z - this.player.pos.z;
+      // angle of the hit relative to where the player is looking
+      const world = Math.atan2(dx, dz);
+      const facing = this.player.yaw;
+      this.dmgAngle = (world - facing) * 180 / Math.PI;
+    }
+    if (this.hud.dmg) {
+      const arc = this.hud.dmg.firstElementChild;
+      if (arc) arc.style.transform = 'rotate(' + this.dmgAngle.toFixed(0) + 'deg)';
+      this.hud.dmg.style.opacity = '0.95';
+    }
+  }
+
+  onKill(headshot) {
+    if (this.state !== 'fight' && this.state !== 'travel') return;
+    this.kills++;
+    if (headshot) this.headshots++;
+    this.paintObjective();
+    this.checkComplete();
+  }
+
+  onPlayerDamage(amount, fromPos) {
+    if (this.state === 'done' || this.state === 'failed') return;
+    this.damageTaken += amount;
+    this.showDamage(fromPos);
+    this.paintHealth();
+    if (this.player.health <= 0) this.fail();
+  }
+
+  spawnWave() {
+    const m = this.mission;
+    const site = this.markerPos;
+    for (let i = 0; i < m.hostiles; i++) {
+      const a = (i / m.hostiles) * Math.PI * 2 + 0.4;
+      const r = 6 + (i % 3) * 4;
+      const x = site.x + Math.cos(a) * r;
+      const z = site.z + Math.sin(a) * r;
+      const p = this.world.freePoint(x, z);
+      this.enemies.spawnAt(p.x, p.z);
+      this.spawned++;
+    }
+    this.state = 'fight';
+    this.enemies.combatOn = true;
+    this.paintObjective();
+    this.onStateChange(this.state);
+  }
+
+  checkComplete() {
+    const m = this.mission;
+    if (this.state !== 'fight') return;
+    if (this.kills < m.hostiles) return;
+    if (this.enemies.list.some((e) => !e.dead)) return;
+    this.complete();
+  }
+
+  computeScore(success) {
+    const m = this.mission;
+    const time = Math.max(0, Math.round(this.elapsed));
+    const shots = this.weapons ? this.weapons.shots || 0 : 0;
+    const hits = this.weapons ? this.weapons.hits || 0 : 0;
+    const accuracy = shots > 0 ? hits / shots : 0;
+    const base = this.kills * KILL + this.headshots * (HEADSHOT - KILL);
+    const timeBonus = success ? Math.max(0, TIME_PAR - time) * 2 : 0;
+    const noDamage = success && this.damageTaken <= 0 ? NO_DAMAGE : 0;
+    const accBonus = success && accuracy >= ACCURACY_MIN ? ACCURACY_BONUS : 0;
+    const total = base + (success ? COMPLETE : 0) + timeBonus + noDamage + accBonus;
+    return {
+      total: Math.round(total),
+      base,
+      complete: success ? COMPLETE : 0,
+      time,
+      timeBonus,
+      noDamage,
+      accBonus,
+      accuracy,
+      kills: this.kills,
+      headshots: this.headshots,
+      damageTaken: Math.round(this.damageTaken),
+      hostiles: m.hostiles,
+    };
+  }
+
+  medalsFor(score, success) {
+    if (!success) return [];
+    const out = ['★'];
+    if (score >= 1400) out.push('★★');
+    if (score >= 1900) out.push('★★★');
+    return out.slice(0, 1);
+  }
+
+  finish(success) {
+    const m = this.mission;
+    this.state = success ? 'done' : 'failed';
+    this.enemies.combatOn = false;
+    this.clearMarker();
+    const r = this.computeScore(success);
+    const medal = success ? (r.total >= 1900 ? 3 : r.total >= 1400 ? 2 : 1) : 0;
+    const prev = this.readBest(m.id);
+    const isBest = !prev || r.total > prev.score;
+    if (success && isBest) this.writeBest({ score: r.total, medal, at: Date.now() });
+    const best = this.readBest(m.id);
+    this.paintObjective();
+
+    if (!this.hud.results) return;
+    this.hud.resTitle.textContent = success ? 'MISSION COMPLETE' : 'KILLED IN ACTION';
+    this.hud.resTitle.style.color = success ? '#ffd479' : '#ff8a75';
+    this.hud.resScore.textContent = String(r.total);
+    const rows = [
+      ['Kills', r.kills + ' / ' + r.hostiles],
+      ['Headshots', String(r.headshots)],
+      ['Accuracy', Math.round(r.accuracy * 100) + '%'],
+      ['Time', r.time + ' s'],
+      ['Damage taken', String(r.damageTaken)],
+      ['Time bonus', '+' + r.timeBonus],
+      ['No damage', '+' + r.noDamage],
+      ['Accuracy bonus', '+' + r.accBonus],
+      ['Best', best ? best.score + (isBest ? ' (new)' : '') : '—'],
+    ];
+    this.hud.resRows.innerHTML = rows.map(([k, v]) => '<li><span>' + k + '</span><b>' + v + '</b></li>').join('');
+    this.hud.resMedals.textContent = medal ? '★'.repeat(medal) : '';
+    this.hud.results.classList.add('on');
+    this.onStateChange(this.state);
+  }
+
+  complete() {
+    this.finish(true);
+  }
+
+  fail() {
+    this.finish(false);
+  }
+
+  update(dt) {
+    if (this.state === 'idle') return;
+    if (this.state === 'travel' || this.state === 'fight') this.elapsed += dt;
+
+    if (this.marker && this.markerSpin) {
+      this.markerSpin.diamond.rotation.y += dt * 1.2;
+      this.markerSpin.diamond.position.y = 5.2 + Math.sin(performance.now() * 0.002) * 0.25;
+      const d = this.distanceToMarker();
+      this.markerSpin.ring.scale.setScalar(1 + Math.max(0, 1 - d / 40) * 0.4);
+    }
+
+    if (this.state === 'travel') {
+      this.paintObjective();
+      if (this.distanceToMarker() <= this.mission.engageRange * 0.6) this.spawnWave();
+    } else if (this.state === 'fight') {
+      if (this.enemies.list.every((e) => e.dead)) this.checkComplete();
+    }
+
+    if (this.dmgTimer > 0) {
+      this.dmgTimer = Math.max(0, this.dmgTimer - dt);
+      if (this.dmgTimer === 0 && this.hud.dmg) this.hud.dmg.style.opacity = '0';
+    }
+    this.paintHealth();
+  }
+
+  state_() {
+    return {
+      mission: this.mission.id,
+      state: this.state,
+      kills: this.kills,
+      headshots: this.headshots,
+      hostiles: this.mission.hostiles,
+      elapsed: Math.round(this.elapsed),
+      damageTaken: Math.round(this.damageTaken),
+      distance: Math.round(this.distanceToMarker()),
+      best: this.readBest(this.mission.id),
+    };
+  }
+}

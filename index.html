@@ -270,12 +270,46 @@
   body.touch #carSpeed{font-size:26px}
   body.touch #carRpmWrap{width:110px}
   body.touch #carView{top:calc(72px + env(safe-area-inset-top))}
+
+  /* ---------- mission HUD, health and results ---------- */
+  #objective{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);
+    display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:12px;
+    background:rgba(12,16,20,.62);border:1px solid rgba(255,255,255,.1);
+    font:600 13px/1.35 ui-sans-serif,system-ui;color:#eaf2f8;pointer-events:none;z-index:9;max-width:min(92vw,560px)}
+  #objective b{font-weight:800;color:#ffd479;letter-spacing:.02em}
+  #objective em{font-style:normal;color:#9fb3c4;font-weight:700}
+  #healthWrap{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));
+    display:flex;align-items:center;gap:8px;z-index:9;pointer-events:none}
+  #healthBar{width:150px;height:10px;border-radius:6px;background:rgba(8,12,16,.66);border:1px solid rgba(255,255,255,.14);overflow:hidden}
+  #healthFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#57d68a,#8fe36a);transition:width .18s linear}
+  #healthFill.low{background:linear-gradient(90deg,#e0563f,#f0913a)}
+  #healthNum{font:800 12px/1 ui-monospace,monospace;color:#dfe9f1;min-width:30px}
+  #dmgDir{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .18s linear}
+  #dmgDir i{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;
+    border-top:4px solid rgba(224,86,63,.85);filter:blur(.4px)}
+  #results{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,9,12,.72);z-index:20;backdrop-filter:blur(3px)}
+  #results.on{display:grid}
+  #resPanel{min-width:min(92vw,380px);padding:22px 24px;border-radius:16px;background:rgba(14,19,24,.94);
+    border:1px solid rgba(255,255,255,.12);color:#eaf2f8;font:500 14px/1.5 ui-sans-serif,system-ui;text-align:center}
+  #resTitle{margin:0 0 4px;font:800 20px/1.2 ui-sans-serif,system-ui;letter-spacing:.04em;color:#ffd479}
+  #resScore{font:800 40px/1 ui-monospace,monospace;margin:6px 0 12px}
+  #resRows{list-style:none;margin:0 0 12px;padding:0;text-align:left}
+  #resRows li{display:flex;justify-content:space-between;gap:16px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px;color:#c9d6e0}
+  #resRows li b{color:#fff;font-weight:700}
+  #resMedals{display:flex;justify-content:center;gap:8px;margin-bottom:14px;font-size:22px}
+  #resButtons{display:flex;gap:10px;justify-content:center}
+  #resButtons button{flex:1;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.08);color:#fff;font:700 13px/1 ui-sans-serif,system-ui;cursor:pointer}
+  #resButtons button:hover{background:rgba(255,255,255,.16)}
 </style>
 </head>
 <body>
   <canvas id="game"></canvas>
 
   <div id="hud">
+    <div id="objective"><b id="objTitle">OBJECTIVE</b><span id="objText">Reach Valley Checkpoint</span><em id="objDist"></em></div>
+    <div id="healthWrap"><div id="healthBar"><i id="healthFill"></i></div><span id="healthNum">100</span></div>
+    <div id="dmgDir" aria-hidden="true"><i></i></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <div id="hitmark"><i></i><i></i><i></i><i></i></div>
     <div id="reddot" aria-hidden="true"></div>
@@ -326,6 +360,15 @@
     <div class="tbtn" id="btnBrake">BRAKE</div>
     <div class="tbtn" id="btnCam">CAM</div>
     <div class="tbtn" id="btnMode">4WD</div>
+  <div id="results">
+    <div id="resPanel">
+      <h2 id="resTitle">MISSION COMPLETE</h2>
+      <div id="resScore">0</div>
+      <ul id="resRows"></ul>
+      <div id="resMedals"></div>
+      <div id="resButtons"><button id="resRetry">Retry</button><button id="resMenu">Menu</button></div>
+    </div>
+  </div>
   <div id="overlay">
     <div id="panel">
       <h1>Ridge Outpost</h1>

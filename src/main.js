@@ -11,6 +11,7 @@ import { autoQuality, savedQuality, saveQuality, qualityFor, QUALITY_IDS } from 
 import { createSky } from './sky.js';
 import { ChunkTerrain } from './chunks.js';
 import { Vehicle } from './vehicle.js';
+import { Mission } from './mission.js';
 
 const canvas = document.getElementById('game');
 const overlay = document.getElementById('overlay');
@@ -97,6 +98,7 @@ let player;
 let vehicle;
 let weapons;
 let enemies;
+let mission;
 let running = false;
 // CrazyGames staging only: their SDK owns fullscreen, the loading events and the
 // mute setting, so the in-game fullscreen button is removed and their mute wins
@@ -197,6 +199,15 @@ async function main() {
     onHit,
     getTargets: () => world.targets.concat(enemies.targets),
   });
+  mission = new Mission({ world, player, enemies, weapons, camera, scene, onStateChange: (st) => {
+    if (st === 'failed') running = false;
+  } });
+  enemies.onKillCb = (enemy, headshot) => { if (mission) mission.onKill(headshot); };
+  enemies.onPlayerHit = (dmg, from) => {
+    const taken = player.damage(dmg, from);
+    if (taken > 0 && mission) mission.onPlayerDamage(taken, from);
+  };
+  enemies.onShotSound = (from, to) => { audio.shotAt(from, to); };
   weapons.setEnvironment(scene.environment);
   weapons.setAspect(window.innerWidth / window.innerHeight);
   player.weapons = weapons; // lets the player drive ADS zoom from the equipped gun
@@ -218,6 +229,9 @@ async function main() {
 
   // expose a small debug surface for automated checks
   window.__fps = {
+    get mission() {
+      return mission;
+    },
     get ready() {
       return ready;
     },
@@ -229,6 +243,9 @@ async function main() {
         pitch: player.pitch,
         onGround: player.onGround,
         speed: player.horizontalSpeed,
+        health: player.health,
+        dead: player.dead,
+        protected: player.protectedNow,
         mag: weapons.state.mag,
         reserve: weapons.state.reserve === Infinity ? 'unlimited' : weapons.state.reserve,
         reloading: weapons.state.reloading,
@@ -294,6 +311,7 @@ async function main() {
           if (weapons) weapons.update(step, player);
         }
         if (enemies) enemies.update(step, player);
+        if (mission) mission.update(step);
         if (chunks) chunks.update(player.pos);
         if (sky) sky.update(camera, camera.far);
         // ambience follows where he is: how open and high the ground is, how
@@ -332,6 +350,7 @@ async function main() {
           if (weapons) weapons.update(step, player);
         }
         if (enemies) enemies.update(step, player);
+        if (mission) mission.update(step);
         if (chunks) chunks.update(player.pos);
         if (sky) sky.update(camera, camera.far);
         // ambience follows where he is: how open and high the ground is, how
@@ -590,6 +609,7 @@ function loop(now) {
       weapons.update(dt, player);
     }
     enemies.update(dt, player);
+    if (mission) mission.update(dt);
     world.update(dt, player.pos);
     if (chunks) chunks.update(player.pos);
     if (sky) sky.update(camera, camera.far);
@@ -676,6 +696,7 @@ function start() {
   audio.startAmbience();
   overlay.classList.add('hide');
   running = true;
+  if (mission) mission.start();
   if (cg) cg.gameplayStart();
   if (enemies && !enemies.started) enemies.start(player);
   // pointer lock first: it needs the same user gesture that fullscreen wants

@@ -1,0 +1,22 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'] });
+const p = await b.newPage();
+await p.setViewport({ width: 900, height: 500 });
+await p.goto('http://localhost:4192/?nofs=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.click('#start');
+await sleep(500);
+const out = await p.evaluate(() => {
+  const f = window.__fps; const m = f.mission;
+  const site = f.world.sites.find((s) => s.id === 'checkpoint-valley');
+  f.setPos(site.x, site.z + 24);
+  const before = { elapsed: m.elapsed, state: m.state, dist: m.distanceToMarker() };
+  f.advance(1.0);
+  const after = { elapsed: m.elapsed, state: m.state, enemies: f.enemies.list.length, combat: f.enemies.combatOn };
+  f.advance(4.0);
+  const after2 = { elapsed: m.elapsed, state: m.state, enemies: f.enemies.list.length, combat: f.enemies.combatOn, hp: f.player.health, tracers: f.enemies.tracers.length, aiming: f.enemies.list.filter((e) => !e.dead && e.aiming).length, dists: f.enemies.list.filter((e) => !e.dead).map((e) => +Math.hypot(e.pos.x - f.player.pos.x, e.pos.z - f.player.pos.z).toFixed(1)) };
+  return { before, after, after2 };
+});
+console.log(JSON.stringify(out));
+await b.close();

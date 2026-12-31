@@ -44,7 +44,7 @@ export class AudioFX {
   }
 
   // Gunshot: sharp crack + body + tail. Profile tunes the character per weapon.
-  shot(profile = 'pistol') {
+  shot(profile = 'pistol', opts = {}) {
     if (!this.ctx || !this.enabled) return;
     const P = {
       pistol: { crackF: 2400, crackGain: 1.0, crackDecay: 0.09, bodyF: 1600, bodyF2: 280, bodyGain: 0.55, thumpF: 150, thumpF2: 48, thumpGain: 0.5, tail: 0.5, out: 0.9 },
@@ -53,8 +53,14 @@ export class AudioFX {
     }[profile] || {};
     const t = this._now();
     const out = this.ctx.createGain();
-    out.gain.value = P.out;
-    out.connect(this.master);
+    out.gain.value = P.out * (opts.volume == null ? 1 : opts.volume);
+    if (opts.pan != null && this.ctx.createStereoPanner) {
+      const pan = this.ctx.createStereoPanner();
+      pan.pan.value = Math.max(-1, Math.min(1, opts.pan));
+      out.connect(pan).connect(this.master);
+    } else {
+      out.connect(this.master);
+    }
 
     // the shot comes back off the ground and the trees a moment later: a
     // low-passed copy, louder in the forest and in the valley than on open
@@ -255,6 +261,18 @@ export class AudioFX {
     const vol = Math.max(0.05, 0.7 * (1 - dist / 34));
     const pan = Math.max(-0.9, Math.min(0.9, dx / 9));
     this.step(surface, { volume: vol, pan });
+  }
+  // a shot fired somewhere else: quieter and panned by where it came from, so
+  // incoming fire can be located by ear before it is seen
+  shotAt(from, listener) {
+    if (!this.ctx || !this.enabled || !from || !listener) return;
+    const dx = from.x - listener.x;
+    const dz = from.z - listener.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 70) return;
+    const vol = Math.max(0.08, 0.85 * (1 - dist / 70));
+    const pan = Math.max(-0.9, Math.min(0.9, dx / 10));
+    this.shot('ak', { volume: vol, pan });
   }
   land() {
     if (!this.ctx || !this.enabled) return;
