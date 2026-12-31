@@ -609,21 +609,41 @@ function loop(now) {
 }
 
 let autoFullscreenTried = false;
+let autoFullscreenAttempts = 0;
 // Browsers only grant fullscreen from a user gesture, so the first tap on
-// play goes fullscreen by itself. If he leaves fullscreen later we never
-// force it back on; the button still toggles it manually.
+// play goes fullscreen by itself. A request can still be refused - on desktop
+// the pointer-lock request in the same gesture often wins the race - so a
+// refusal does not count as tried: the next tap asks again, up to three times.
+// Once he leaves fullscreen himself we never force it back on; the button
+// still toggles it manually.
 function tryAutoFullscreen() {
   if (autoFullscreenTried) return;
   if (new URLSearchParams(location.search).has('nofs')) return;
-  autoFullscreenTried = true;
+  if (autoFullscreenAttempts >= 3) return;
+  autoFullscreenAttempts++;
   try {
-    if (fsElement() || !fsEnabled()) return;
+    if (fsElement() || !fsEnabled()) { autoFullscreenTried = true; return; }
     const el = document.documentElement;
     const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    const p = req && req.call(el);
-    if (p && typeof p.catch === 'function') p.catch(() => {});
+    if (!req) { autoFullscreenTried = true; return; }
+    const p = req.call(el);
+    if (p && typeof p.then === 'function') {
+      p.then(
+        () => { autoFullscreenTried = true; },
+        () => { /* refused: leave it armed for the next tap */ }
+      );
+    } else {
+      autoFullscreenTried = true;
+    }
   } catch (_) {}
 }
+
+// A refused request stays armed: the next tap anywhere asks again, up to the
+// three-attempt cap, and stops for good once one succeeds. A tap after he has
+// left fullscreen himself never re-enters, because success disarms it.
+document.addEventListener('pointerdown', () => {
+  if (!autoFullscreenTried) tryAutoFullscreen();
+}, { capture: true, passive: true });
 
 function start() {
   audio.init();
