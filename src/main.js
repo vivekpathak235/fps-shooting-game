@@ -24,13 +24,13 @@ const weaponNameEl = document.getElementById('weaponName');
 const fsBtn = document.getElementById('btnFullscreen');
 const muteBtn = document.getElementById('btnMute');
 const ammoResEl = document.getElementById('ammoRes');
+const ammoSepEl = document.querySelector('#ammo .sep');
 const fpsEl = document.getElementById('fps');
 const reloadEl = document.getElementById('reload');
 const hintEl = document.getElementById('hint');
 const crosshair = document.getElementById('crosshair');
 const reddot = document.getElementById('reddot');
 const hitmark = document.getElementById('hitmark');
-const perfHintEl = document.getElementById('perfHint');
 const perfEl = document.getElementById('perf');
 const perfFps = document.getElementById('perfFps');
 const perfCalls = document.getElementById('perfCalls');
@@ -135,7 +135,12 @@ let spreadPx = 5;
 function updateAmmo(info) {
   const mag = typeof info === 'number' ? info : info.mag;
   ammoMagEl.textContent = String(mag);
-  ammoResEl.textContent = '∞';
+  const res = info && typeof info === 'object' ? info.reserve : undefined;
+  const known = res !== undefined;
+  ammoResEl.textContent = known ? String(res === Infinity ? '∞' : res) : '';
+  if (ammoResEl) ammoResEl.style.display = known ? '' : 'none';
+  if (ammoSepEl) ammoSepEl.style.display = known ? '' : 'none';
+  if (ammoEl) ammoEl.classList.toggle('dry', res === 0);
   ammoEl.classList.toggle('low', mag <= 3);
 }
 
@@ -210,6 +215,7 @@ async function main() {
       if (!input.isTouch && input.lock) input.lock(); // the click that restarts is the gesture
       enemies.reset();
       enemies.ambientOn = false;
+      if (weapons && weapons.refill) weapons.refill();
     },
     onMenu: () => {
       // the mission list is the menu: the start panel would cover it
@@ -718,17 +724,6 @@ function start() {
   if (!input.isTouch) input.lock();
   tryAutoFullscreen();
   setTimeout(() => hintEl.classList.add('hide'), 7000);
-  // the readout is only useful if he knows it is there: one line, then gone
-  if (perfHintEl && !CG) {
-    // narrow phones clamp the pill's width, so the short form is used there
-    // rather than letting the text end in an ellipsis
-    const narrow = window.innerWidth < 400;
-    perfHintEl.textContent = isMobile
-      ? (narrow ? 'tap FPS for quality' : 'tap FPS for performance and quality')
-      : 'press P for performance and quality';
-    perfHintEl.classList.add('on');
-    setTimeout(() => perfHintEl.classList.remove('on'), 9000);
-  }
 }
 
 startBtn.addEventListener('click', (e) => {

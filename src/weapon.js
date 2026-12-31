@@ -176,7 +176,7 @@ function buildOptic(M, y, z, size = 1) {
   return { group: g, ring, y, z, radius: R };
 }
 
-const OPTIC_Y = 0.078; // height of the red-dot centre above the bore: a normal mount, not a riser
+const OPTIC_Y = 0.096; // height of the red-dot centre above the bore: a normal mount, not a riser
 
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const CYL = (r1, r2, h, seg = 12) => new THREE.CylinderGeometry(r1, r2, h, seg);
@@ -536,7 +536,7 @@ class Gun {
     this.model.group.visible = false;
     system.scene.add(this.model.group);
 
-    this.state = { mag: config.magSize, reserve: Infinity, reloading: false, reloadT: 0 };
+    this.state = { mag: config.magSize, reserve: config.reserve ?? 150, reloading: false, reloadT: 0 };
     this.cooldown = 0;
     this.recoil = 0;
     this.flashT = 0;
@@ -582,6 +582,7 @@ class Gun {
   startReload() {
     if (this.state.reloading) return false;
     if (this.state.mag >= this.config.magSize) return false;
+    if (this.state.reserve <= 0) return false;
     this.state.reloading = true;
     this.state.reloadT = 0;
     this.magOut = false;
@@ -593,7 +594,11 @@ class Gun {
   }
 
   finishReload() {
-    this.state.mag = this.config.magSize; // reserve is unlimited
+    // a real reserve: the reload only refills what is left in the pouches
+    const need = this.config.magSize - this.state.mag;
+    const take = Math.max(0, Math.min(need, this.state.reserve));
+    this.state.mag += take;
+    this.state.reserve -= take;
     this.state.reloading = false;
     this.system.emitAmmo();
     if (this.system.hooks.onReload) this.system.hooks.onReload(false);
@@ -854,6 +859,16 @@ export class WeaponSystem {
 
   get state() {
     return this.active.state;
+  }
+
+  // fresh pouches at the start of a mission
+  refill() {
+    for (const g of Object.values(this.guns)) {
+      g.state.mag = g.config.magSize;
+      g.state.reserve = g.config.reserve ?? 150;
+      g.state.reloading = false;
+    }
+    this.emitAmmo();
   }
 
   emitAmmo() {
