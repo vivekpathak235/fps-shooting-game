@@ -69,8 +69,8 @@ class Enemy {
 
     // combat: they close to a standoff, aim, then fire a short burst. The aim
     // delay is the window the player gets to react.
-    this.detectRange = 30;
-    this.standoff = 10 + Math.random() * 4;
+    this.detectRange = 45;
+    this.standoff = 16 + Math.random() * 6;
     this.aimT = -Math.random() * 1.2; // stagger, so a squad does not volley as one
     this.fireT = 0;
     this.burstLeft = 0;
@@ -115,6 +115,18 @@ class Enemy {
     return !this.dead;
   }
 
+  // nothing shoots through the landmark, the rocks or the ground: the shot is
+  // only taken with a clear line from the muzzle to the player's chest
+  hasLineOfSight(player) {
+    const fn = this.manager && this.manager.losCheck;
+    if (!fn) return true;
+    const now = performance.now();
+    if (this.losAt && now - this.losAt < 220) return this.losSeen !== false;
+    this.losAt = now;
+    this.losSeen = fn(this.pos, player.pos) !== false;
+    return this.losSeen;
+  }
+
   damage(amount, from, headshot = false) {
     if (this.dead) return false;
     this.health -= amount;
@@ -149,7 +161,7 @@ class Enemy {
 
     const toPlayer = new THREE.Vector3(player.pos.x - this.pos.x, 0, player.pos.z - this.pos.z);
     const dist = toPlayer.length();
-    const engaged = dist <= this.detectRange && this.manager.combatOn;
+    const engaged = dist <= this.detectRange && this.manager.combatOn && this.hasLineOfSight(player);
     if (engaged) {
       // hold at standoff and shoot; only walk in while still too far
       this.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
@@ -356,7 +368,9 @@ export class Enemies {
       this.tracers.push({ mesh: m, life: 0.11 });
     }
     const moving = player.horizontalSpeed > 1.2;
-    const hitChance = Math.max(0.08, 0.3 - Math.max(0, dist - 8) * 0.006) * (moving ? 0.55 : 1);
+    // 5% at the edge of the 45 m range, 20% at 20 m, 27% inside 8 m, and
+    // a moving player is much harder to hit than one standing still
+    const hitChance = Math.min(0.32, Math.max(0.05, 0.32 - dist * 0.006)) * (moving ? 0.55 : 1);
     if (Math.random() < hitChance) {
       if (this.onPlayerHit) this.onPlayerHit(4, from);
     }

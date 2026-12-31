@@ -229,6 +229,39 @@ async function main() {
     if (taken > 0 && mission) mission.onPlayerDamage(taken, from);
   };
   enemies.onShotSound = (from, to) => { audio.shotAt(from, to); };
+  // line of sight for hostile fire: the same world targets the player's own
+  // shots use, so an enemy cannot shoot through the landmark or the ground
+  const losRay = new THREE.Raycaster();
+  const losA = new THREE.Vector3();
+  const losDir = new THREE.Vector3();
+  // the terrain is a solid mesh and a ray at chest height clips it on any rise,
+  // so ground is tested by height sampling and only props are raycast
+  let propTargets = null;
+  const losProps = () => {
+    if (!propTargets) {
+      const all = weapons.getTargets() || [];
+      propTargets = all.filter((t) => t && t !== all[0]);
+    }
+    return propTargets;
+  };
+  enemies.losCheck = (from, to) => {
+    const h0 = from.y + 1.35;
+    const h1 = to.y + 1.2;
+    for (let i = 1; i < 7; i++) {
+      const t = i / 7;
+      const x = from.x + (to.x - from.x) * t;
+      const z = from.z + (to.z - from.z) * t;
+      if (world.terrainY(x, z) > h0 + (h1 - h0) * t + 0.25) return false;
+    }
+    losA.set(from.x, h0, from.z);
+    losDir.set(to.x - from.x, h1 - h0, to.z - from.z);
+    const len = losDir.length();
+    if (len < 0.6) return true;
+    losRay.set(losA, losDir.normalize());
+    losRay.far = len - 0.8;
+    const hits = losRay.intersectObjects(losProps(), true);
+    return hits.length === 0;
+  };
   weapons.setEnvironment(scene.environment);
   weapons.setAspect(window.innerWidth / window.innerHeight);
   player.weapons = weapons; // lets the player drive ADS zoom from the equipped gun
