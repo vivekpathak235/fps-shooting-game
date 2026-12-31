@@ -1,0 +1,41 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage();
+await p.setViewport({ width: 1100, height: 620 });
+const errs = [];
+p.on('pageerror', (e) => errs.push(e.message));
+await p.goto((process.env.URL || 'http://localhost:4192/') + '?t=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.waitForFunction("!document.getElementById('start').disabled", { timeout: 60000 });
+await p.click('#start');
+await sleep(600);
+const out = [];
+for (let i = 0; i < 10; i++) {
+  const r = await p.evaluate(async (idx) => {
+    const f = window.__fps; const m = f.mission;
+    document.getElementById('results').classList.remove('on');
+    m.start(idx);
+    const id = m.mission.id, name = m.mission.name, siteId = m.mission.site;
+    const site = f.world.sites.find((s) => s.id === siteId);
+    const startDist = Math.round(m.distanceToMarker());
+    const travelState = m.state;
+    f.setPos(site.x + 2, site.z + 2);
+    f.advance(1.4);
+    const spawned = f.enemies.list.length;
+    let maxR = 0;
+    for (const e of f.enemies.list) maxR = Math.max(maxR, Math.hypot(e.pos.x - site.x, e.pos.z - site.z));
+    const fightState = m.state;
+    for (const e of f.enemies.list.slice()) if (!e.dead) e.damage(9, { x: e.pos.x, y: e.pos.y + 1.6, z: e.pos.z }, true);
+    f.advance(1.4);
+    const doneState = m.state;
+    const score = (document.getElementById('resScore')||{textContent:''}).textContent.trim();
+    const medal = (document.getElementById('resMedal')||{textContent:''}).textContent.trim();
+    const listCount = (m.buildList(), document.querySelectorAll('#misGrid .mis').length);
+    return { i: idx, id, name, siteId, startDist, travelState, spawned, maxR: Math.round(maxR), fightState, doneState, score, medal, listCount };
+  }, i);
+  out.push(r);
+}
+const bad = out.filter((o) => o.travelState !== 'travel' || o.startDist < 40 || o.fightState !== 'fight' || o.spawned < 6 || o.maxR > 16 || o.doneState !== 'done' || o.listCount !== 10);
+console.log(JSON.stringify({ rows: out, bad, errs: errs.slice(0, 3) }, null, 0));
+await b.close();

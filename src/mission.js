@@ -169,6 +169,9 @@ export class Mission {
     this.startedAt = performance.now();
     this.elapsed = 0;
     this.markerPos.set(site.x, site.y, site.z);
+    // picking a mission from the list drops you on its approach, not wherever
+    // you were left: a 1 km walk to the objective is dead time, not a mission
+    if (typeof index === 'number') this.placeOnApproach(site);
     this.buildMarker();
     this.player.resetHealth();
     this.enemies.reset();
@@ -178,6 +181,29 @@ export class Mission {
     this.paintObjective();
     this.paintHealth();
     this.onStateChange(this.state);
+  }
+
+  // stand the player a short approach away from the site, looking at it, on
+  // ground that is clear of colliders and inside the map
+  placeOnApproach(site) {
+    const want = 170;
+    let best = null;
+    for (let k = 0; k < 16; k++) {
+      const a = this.index * 2.399 + k * 0.393;
+      const p = this.world.freePoint(site.x + Math.cos(a) * want, site.z + Math.sin(a) * want, { maxR: 20 });
+      const d = Math.hypot(p.x - site.x, p.z - site.z);
+      const b = this.world.bounds;
+      const inside = Math.abs(p.x) < b - 6 && Math.abs(p.z) < b - 6;
+      if (!inside) continue;
+      if (!best || Math.abs(d - want) < Math.abs(best.d - want)) best = { p, d };
+      if (Math.abs(d - want) < 12) break;
+    }
+    if (!best) return;
+    const p = best.p;
+    this.player.pos.set(p.x, (p.y || 0) + 0.1, p.z);
+    if (this.player.vel && this.player.vel.set) this.player.vel.set(0, 0, 0);
+    const dx = site.x - p.x, dz = site.z - p.z;
+    this.player.yaw = Math.atan2(-dx, -dz);
   }
 
   restart() {
