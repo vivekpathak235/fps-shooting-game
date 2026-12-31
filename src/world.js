@@ -1744,6 +1744,39 @@ export async function createWorld(renderer, scene, onProgress = () => {}) {
     }
   }
 
+  // The spawn point must never sit inside a collider. It does not today - the
+  // nearest collider is ten metres away - but the yard is only cleared by
+  // convention, so a prop placed over it later would start the player stuck
+  // with no way out. If the point is blocked, walk out in rings and take the
+  // first free spot; otherwise this is a no-op and the spawn does not move.
+  {
+    const half = 0.4;
+    const height = 1.7;
+    const probe = new THREE.Box3();
+    const free = (x, z) => {
+      const gy = terrainY(x, z);
+      probe.min.set(x - half, gy + 0.05, z - half);
+      probe.max.set(x + half, gy + height, z + half);
+      for (const b of colliders) if (b.intersectsBox(probe)) return false;
+      return true;
+    };
+    if (!free(spawn.x, spawn.z)) {
+      let found = false;
+      for (let r = 0.5; r <= 14 && !found; r += 0.5) {
+        for (let i = 0; i < 24 && !found; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const x = spawn.x + Math.cos(a) * r;
+          const z = spawn.z + Math.sin(a) * r;
+          if (free(x, z)) {
+            spawn.set(x, terrainY(x, z) + 0.1, z);
+            found = true;
+          }
+        }
+      }
+      if (!found) console.warn('[spawn] no free spot within 14 m, keeping the original point');
+    }
+  }
+
   return {
     scene,
     bounds: BOUND,
