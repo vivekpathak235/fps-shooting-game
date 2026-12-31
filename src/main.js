@@ -199,9 +199,24 @@ async function main() {
     onHit,
     getTargets: () => world.targets.concat(enemies.targets),
   });
-  mission = new Mission({ world, player, enemies, weapons, camera, scene, onStateChange: (st) => {
-    if (st === 'failed') running = false;
-  } });
+  mission = new Mission({
+    world, player, enemies, weapons, camera, scene,
+    onStateChange: (st) => { if (st === 'failed') running = false; },
+    // retry and menu both have to put the game back into a state you can play
+    // from: retry resumes the run, menu returns to the start panel
+    onRestart: () => {
+      overlay.classList.add('hide');
+      running = true;
+      if (!input.isTouch && input.lock) input.lock(); // the click that restarts is the gesture
+      enemies.reset();
+      enemies.ambientOn = false;
+    },
+    onMenu: () => {
+      running = false;
+      overlay.classList.remove('hide');
+      startBtn.textContent = input.isTouch ? 'Tap to play' : 'Click to play';
+    },
+  });
   enemies.onKillCb = (enemy, headshot) => { if (mission) mission.onKill(headshot); };
   enemies.onPlayerHit = (dmg, from) => {
     const taken = player.damage(dmg, from);
@@ -729,8 +744,13 @@ input.onLockChange = (locked) => {
   if (!locked && !input.isTouch) {
     running = false;
     if (cg) cg.gameplayStop();
-    overlay.classList.remove('hide');
-    startBtn.textContent = 'Click to resume';
+    // the mission releases the cursor itself when it shows the results panel;
+    // the start overlay must not come up over the top of it
+    const resultsUp = mission && (mission.state === 'done' || mission.state === 'failed');
+    if (!resultsUp) {
+      overlay.classList.remove('hide');
+      startBtn.textContent = 'Click to resume';
+    }
   }
 };
 

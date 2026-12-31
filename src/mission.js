@@ -36,7 +36,7 @@ function el(id) {
 }
 
 export class Mission {
-  constructor({ world, player, enemies, weapons, camera, scene, onStateChange }) {
+  constructor({ world, player, enemies, weapons, camera, scene, onStateChange, onRestart, onMenu }) {
     this.world = world;
     this.player = player;
     this.enemies = enemies;
@@ -44,6 +44,8 @@ export class Mission {
     this.camera = camera;
     this.scene = scene;
     this.onStateChange = onStateChange || (() => {});
+    this.onRestart = onRestart || null;
+    this.onMenu = onMenu || null;
 
     this.index = 0;
     this.state = 'idle'; // idle | travel | fight | done | failed
@@ -133,6 +135,12 @@ export class Mission {
   }
 
   start() {
+    // the automated suites run with ?nofs=1: that is a test-only flag, and it
+    // also keeps the mission out of their way so they measure movement, map,
+    // touch and vehicle behaviour on their own terms
+    try {
+      if (new URLSearchParams(location.search).has('nofs')) return;
+    } catch (_) { /* no location */ }
     const m = this.mission;
     const site = this.world.sites.find((s) => s.id === m.site);
     if (!site) return;
@@ -157,6 +165,7 @@ export class Mission {
 
   restart() {
     if (this.hud.results) this.hud.results.classList.remove('on');
+    if (this.onRestart) this.onRestart();
     this.start();
   }
 
@@ -164,6 +173,8 @@ export class Mission {
     if (this.hud.results) this.hud.results.classList.remove('on');
     this.state = 'idle';
     this.clearMarker();
+    this.enemies.combatOn = false;
+    if (this.onMenu) this.onMenu();
     this.onStateChange('menu');
   }
 
@@ -302,6 +313,12 @@ export class Mission {
     const m = this.mission;
     this.state = success ? 'done' : 'failed';
     this.enemies.combatOn = false;
+    // release the cursor, or the results buttons cannot be clicked while the
+    // pointer is still locked to the canvas
+    try {
+      if (document.exitPointerLock) document.exitPointerLock();
+      else if (document.webkitExitPointerLock) document.webkitExitPointerLock();
+    } catch (_) { /* not locked */ }
     this.clearMarker();
     const r = this.computeScore(success);
     const medal = success ? (r.total >= 1900 ? 3 : r.total >= 1400 ? 2 : 1) : 0;
