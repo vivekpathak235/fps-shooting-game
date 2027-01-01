@@ -1,0 +1,14 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage(); await p.setViewport({ width: 412, height: 869, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto('https://vivekpathak235.github.io/fps-shooting-game/?t=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.waitForFunction("!document.getElementById('start').disabled", { timeout: 60000 });
+await p.click('#start'); await sleep(700);
+await p.evaluate(() => window.__fps.mission.openList()); await sleep(600);
+await p.screenshot({ path: '/downloads/grid-412.png' });
+const r = await p.evaluate(() => { const g = document.querySelectorAll('#misGrid .mis'); const tiles = Array.from(g).map((t) => { const r = t.getBoundingClientRect(); return { n: t.querySelector('b').textContent, y: Math.round(r.y), h: Math.round(r.height), clipped: t.scrollWidth > t.clientWidth + 1 }; }); return { count: tiles.length, first: tiles[0], last: tiles[tiles.length - 1], clipped: tiles.filter((t) => t.clipped).map((t) => t.n) }; });
+console.log(JSON.stringify({ r, errs: errs.slice(0, 2) }));
+await b.close();

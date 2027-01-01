@@ -318,11 +318,23 @@
 
   #missions{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,9,12,.78);z-index:22;backdrop-filter:blur(3px)}
   #missions.on{display:grid}
-  #misPanel{width:min(94vw,620px);max-height:86vh;overflow:auto;padding:20px;border-radius:16px;background:rgba(14,19,24,.96);
-    border:1px solid rgba(255,255,255,.12);color:#eaf2f8;font:500 14px/1.45 ui-sans-serif,system-ui}
+  #misPanel{width:min(94vw,620px);max-height:86vh;padding:16px;border-radius:16px;background:rgba(14,19,24,.96);
+    border:1px solid rgba(255,255,255,.12);color:#eaf2f8;font:500 14px/1.45 ui-sans-serif,system-ui;
+    display:flex;flex-direction:column;min-height:0}
+  /* the list scrolls, the heading and Close stay put, so nothing runs off the
+     bottom edge of a phone with no sign that it can be scrolled */
+  #misGrid{overflow-y:auto;min-height:0;padding-right:2px}
   #misPanel h2{margin:0 0 14px;font:800 17px/1.2 ui-sans-serif,system-ui;letter-spacing:.06em;color:#ffd479;text-align:center}
   #misGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  @media (max-width:520px){#misGrid{grid-template-columns:1fr}}
+  @media (max-width:520px){
+    #misGrid{grid-template-columns:1fr;gap:6px}
+    .mis{padding:7px 10px;gap:1px}
+    .mis b{font-size:12.5px}
+    .mis span{font-size:11px}
+    .mis em{font-size:10.5px}
+    #misPanel{padding:12px}
+    #misPanel h2{margin:0 0 8px;font-size:15px}
+  }
   .mis{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:10px;text-align:left;cursor:pointer;
     border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#eaf2f8;font:600 13px/1.3 ui-sans-serif,system-ui}
   .mis:hover{background:rgba(255,255,255,.13)}
