@@ -1,0 +1,11 @@
+import puppeteer from 'puppeteer-core';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--hide-scrollbars'] });
+const p = await b.newPage(); await p.setViewport({ width: 412, height: 869 });
+const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+await p.goto('https://vivekpathak235.github.io/fps-shooting-game/?t=1', { waitUntil: 'networkidle2', timeout: 120000 });
+await p.waitForFunction('window.__fps && window.__fps.ready', { timeout: 120000 });
+await p.waitForFunction("!document.getElementById('start').disabled", { timeout: 60000 });
+await p.click('#start'); await sleep(1200);
+console.log(JSON.stringify({ state: await p.evaluate(() => window.__fps.mission.state), id: await p.evaluate(() => window.__fps.mission.mission.id), errs: errs.slice(0, 2) }));
+await b.close();

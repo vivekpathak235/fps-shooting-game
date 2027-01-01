@@ -72,6 +72,7 @@ class Enemy {
     this.detectRange = 45;
     this.standoff = 16 + Math.random() * 6;
     this.aimT = -Math.random() * 1.2; // stagger, so a squad does not volley as one
+    this.fireGap = Math.random() * 0.8; // seconds before this guard may fire again
     this.fireT = 0;
     this.burstLeft = 0;
     this.burstT = 0;
@@ -159,6 +160,7 @@ class Enemy {
       return t >= 1;
     }
 
+    if (this.fireGap > 0) this.fireGap = Math.max(0, this.fireGap - dt);
     const toPlayer = new THREE.Vector3(player.pos.x - this.pos.x, 0, player.pos.z - this.pos.z);
     const dist = toPlayer.length();
     const engaged = dist <= this.detectRange && this.manager.combatOn && this.hasLineOfSight(player);
@@ -179,15 +181,26 @@ class Enemy {
             this.burstT = 0;
           }
           this.burstT -= dt;
-          if (this.burstLeft > 0 && this.burstT <= 0) {
+          if (this.burstLeft > 0 && this.burstT <= 0 && this.fireGap <= 0) {
             this.burstLeft--;
             this.burstT = 0.14;
+            this.fireGap = 0.9 + Math.random() * 0.8;
             this.manager.enemyFire(this, player, dist);
           }
           if (this.burstLeft <= 0 && this.burstT <= -1.6) {
             this.aimT = 0; // full re-aim before the next burst
           }
         }
+      }
+    } else if (this.home && Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > this.leash) {
+      // back to the post: the fight happens at the landmark, not halfway to him
+      const back = new THREE.Vector3(this.home.x - this.pos.x, 0, this.home.z - this.pos.z);
+      const d = back.length();
+      if (d > 1) {
+        back.normalize().multiplyScalar(this.speed * dt);
+        this.pos.x += back.x;
+        this.pos.z += back.z;
+        this.group.rotation.y = Math.atan2(back.x, back.z);
       }
     } else if (dist > 1.6) {
       toPlayer.normalize();
@@ -282,6 +295,8 @@ export class Enemies {
     this.combatOn = false;
     this.ambientOn = true; // mission mode turns the wandering spawner off
     this.onPlayerHit = null;
+    this.fireLog = [];
+    this.debugLog = false;
     this.tracers = [];
     this.tracerMat = new THREE.MeshBasicMaterial({ color: 0xffd08a, transparent: true, opacity: 0.9, depthWrite: false });
   }
@@ -343,9 +358,12 @@ export class Enemies {
 
   spawnAt(x, z) {
     this.started = true;
+    const home = { x, z };
     if (this.spawnTimer <= 0) this.spawnTimer = this.killDelay();
     if (this.ambientTimer <= 0) this.ambientTimer = this.ambientDelay();
     const e = new Enemy(this, x, z);
+    e.home = home;
+    e.leash = 26; // a guard defends its post, it does not hunt across the map
     this.list.push(e);
     this.targets.push(...e.meshes);
     return e;
@@ -356,6 +374,12 @@ export class Enemies {
   // player stands still. Damage is small so a firefight is survivable.
   enemyFire(enemy, player, dist) {
     const from = new THREE.Vector3(enemy.pos.x, enemy.pos.y + 1.35, enemy.pos.z);
+    // debug trail: every hostile shot, so cover can be judged from data
+    if (this.debugLog) {
+      const blocked = this.losCheck ? !this.losCheck({ x: enemy.pos.x, y: enemy.pos.y, z: enemy.pos.z }, { x: player.pos.x, y: player.pos.y, z: player.pos.z }) : false;
+      this.fireLog.push({ t: Math.round(performance.now()), dist: Math.round(dist), blocked, ex: Math.round(enemy.pos.x), ez: Math.round(enemy.pos.z), px: Math.round(player.pos.x), pz: Math.round(player.pos.z) });
+      if (this.fireLog.length > 300) this.fireLog.shift();
+    }
     const to = new THREE.Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z);
     const dir = to.clone().sub(from);
     const len = dir.length();
@@ -372,7 +396,7 @@ export class Enemies {
     // a moving player is much harder to hit than one standing still
     const hitChance = Math.min(0.32, Math.max(0.05, 0.32 - dist * 0.006)) * (moving ? 0.55 : 1);
     if (Math.random() < hitChance) {
-      if (this.onPlayerHit) this.onPlayerHit(4, from);
+      if (this.onPlayerHit) this.onPlayerHit(2, from);
     }
     if (this.onShotSound) this.onShotSound(from, player.pos);
   }
