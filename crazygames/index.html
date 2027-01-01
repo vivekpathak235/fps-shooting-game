@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="theme-color" content="#0b0e12" />
+<title>Ridge Outpost — FPS Prototype</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23222a33'/%3E%3Cpath d='M16 7v7M16 18v7M7 16h7M18 16h7' stroke='%23e8f2f8' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --hud: rgba(255,255,255,0.92);
+    --hud-dim: rgba(255,255,255,0.55);
+    --spread: 5px;
+    --accent: #d8e2ea;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;overflow:hidden;background:#0b0e12;color:var(--hud);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+    touch-action:none;overscroll-behavior:none;
+  }
+  #game{display:block;width:100%;height:100%;position:fixed;inset:0}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+  #crosshair{position:absolute;left:50%;top:50%;width:0;height:0;opacity:.95}
+  #crosshair i{position:absolute;background:var(--hud);box-shadow:0 0 2px rgba(0,0,0,.9);transition:none}
+  #crosshair .t{width:2px;height:8px;left:-1px;top:calc(-8px - var(--spread))}
+  #crosshair .b{width:2px;height:8px;left:-1px;top:var(--spread)}
+  #crosshair .l{width:8px;height:2px;top:-1px;left:calc(-8px - var(--spread))}
+  #crosshair .r{width:8px;height:2px;top:-1px;left:var(--spread)}
+  #crosshair .dot{width:2px;height:2px;left:-1px;top:-1px;border-radius:50%;background:rgba(255,255,255,.95)}
+  #crosshair.hit i{background:#ff5b4a}
+  #crosshair{transition:opacity .12s}
+  #crosshair.ads{opacity:.35}
+  #crosshair.ads i.t,#crosshair.ads i.b,#crosshair.ads i.l,#crosshair.ads i.r{opacity:.35}
+  #crosshair.ads .dot{background:#ff5b4a;width:3px;height:3px;left:-1.5px;top:-1.5px}
+
+  #fps{
+    position:absolute;left:14px;top:calc(10px + env(safe-area-inset-top));
+    display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;
+    font:600 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--hud-dim);letter-spacing:.06em;text-shadow:0 1px 2px rgba(0,0,0,.8);
+    background:rgba(8,10,14,.34);border:1px solid rgba(255,255,255,.08);
+    pointer-events:auto;cursor:pointer
+  }
+  #fps i{
+    font:700 9px/1 ui-sans-serif,system-ui;font-style:normal;
+    width:12px;height:12px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(255,255,255,.28);color:rgba(255,255,255,.55)
+  }
+  /* one-line first-run tip, top centre, gone after a few seconds */
+  #perfHint{
+    position:absolute;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);
+    font:500 11px/1.2 ui-sans-serif,system-ui;color:rgba(255,255,255,.72);
+    background:rgba(8,10,14,.42);border:1px solid rgba(255,255,255,.08);border-radius:999px;
+    padding:5px 11px;white-space:nowrap;backdrop-filter:blur(6px);opacity:0;transition:opacity .8s;
+    pointer-events:none;max-width:calc(100% - 150px);overflow:hidden;text-overflow:ellipsis
+  }
+  #perfHint.on{opacity:1}
+  /* performance panel: off until the player taps the fps readout */
+  #perf{
+    position:absolute;left:14px;top:calc(42px + env(safe-area-inset-top));display:none;flex-direction:column;gap:2px;
+    font:600 10px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.82);
+    background:rgba(8,10,14,.5);border:1px solid rgba(255,255,255,.12);border-radius:8px;
+    padding:6px 8px;min-width:108px;pointer-events:none;backdrop-filter:blur(4px)
+  }
+  #perf.on{display:flex}
+  #perf div{display:flex;justify-content:space-between;gap:10px}
+  #perf span{opacity:.55;letter-spacing:.08em}
+  #perfQual{color:#ffd479;pointer-events:auto}
+  #ammo{
+    position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));
+    font:600 30px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;
+    text-shadow:0 2px 6px rgba(0,0,0,.85);display:flex;align-items:baseline;gap:4px;
+  }
+  #ammo .sep{opacity:.45;font-size:20px}
+  #ammoRes{font-size:16px;opacity:.6}
+  #ammo.low #ammoMag{color:#ff6a55}
+  #btnMute{
+    position:absolute;right:calc(56px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));
+    width:34px;height:34px;border-radius:10px;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,14,18,.34);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(4px);
+    color:rgba(255,255,255,.72);cursor:pointer;padding:0;-webkit-appearance:none;
+  }
+  #btnMute:active{background:rgba(255,255,255,.18)}
+  #btnMute svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #btnMute svg path:first-child{fill:currentColor;stroke:none}
+  #btnMute.muted{color:#ff6a55}
+  #btnMute.muted #muteWaves{opacity:.18}
+  #btnFullscreen{
+    position:absolute;right:calc(16px + env(safe-area-inset-right));top:calc(62px + env(safe-area-inset-top));
+    width:34px;height:34px;border-radius:10px;pointer-events:auto;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,14,18,.34);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(4px);
+    color:rgba(255,255,255,.72);cursor:pointer;padding:0;-webkit-appearance:none;
+  }
+  #btnFullscreen:active{background:rgba(255,255,255,.18)}
+  #btnFullscreen svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #weaponName{
+    position:absolute;right:calc(18px + env(safe-area-inset-right));top:calc(44px + env(safe-area-inset-top));
+    font:600 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;color:rgba(255,255,255,.55);
+    text-shadow:0 1px 3px rgba(0,0,0,.85);
+  }
+  #reload{
+    position:absolute;left:50%;top:calc(50% + 46px);transform:translateX(-50%);
+    font:600 12px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;color:#ffcf6b;
+    text-shadow:0 1px 4px rgba(0,0,0,.9);opacity:0;transition:opacity .15s
+  }
+  #reload.on{opacity:1}
+  #hint{
+    position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    font:500 12px/1.4 ui-sans-serif,system-ui;color:rgba(255,255,255,.72);
+    background:rgba(8,10,14,.42);border:1px solid rgba(255,255,255,.08);border-radius:999px;
+    padding:7px 14px;white-space:nowrap;backdrop-filter:blur(6px);transition:opacity .8s
+  }
+  #hint.hide{opacity:0}
+  #hitmark{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}
+  #hitmark i{position:absolute;width:9px;height:2px;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.9)}
+  #hitmark i:nth-child(1){transform:rotate(45deg) translate(6px,6px)}
+  #hitmark i:nth-child(2){transform:rotate(-45deg) translate(6px,-6px)}
+  #hitmark i:nth-child(3){transform:rotate(45deg) translate(-6px,-6px)}
+  #hitmark i:nth-child(4){transform:rotate(-45deg) translate(-6px,6px)}
+  #hitmark.on{opacity:1;transition:none}
+  #reddot{
+    position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
+    background:#ff2a18;
+    box-shadow:0 0 3px 1.5px rgba(255,70,40,.95), 0 0 9px 4px rgba(255,40,20,.45);
+    opacity:0;transition:opacity .07s;pointer-events:none;
+  }
+  #reddot.on{opacity:1}
+  #hitmark{transition:opacity .18s}
+
+  /* ---------- touch controls ---------- */
+  #touch{position:fixed;inset:0;z-index:11;pointer-events:none;display:none}
+  body.touch #touch{display:block}
+  #stick{
+    touch-action:none;
+    position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));
+    width:132px;height:132px;border-radius:50%;pointer-events:auto;
+    background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.09), rgba(255,255,255,.04) 62%, rgba(255,255,255,.02) 70%);
+    border:1.5px solid rgba(255,255,255,.22);backdrop-filter:blur(3px);
+  }
+  #knob{
+    position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
+    background:rgba(255,255,255,.24);border:1.5px solid rgba(255,255,255,.4);
+    box-shadow:0 2px 10px rgba(0,0,0,.35);
+  }
+  .tbtn{
+    position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font:600 12px/1 ui-sans-serif,system-ui;letter-spacing:.06em;color:rgba(255,255,255,.9);
+    background:rgba(255,255,255,.10);border:1.5px solid rgba(255,255,255,.26);backdrop-filter:blur(3px);
+    text-shadow:0 1px 2px rgba(0,0,0,.6);
+  }
+  .tbtn:active,.tbtn.on{background:rgba(255,255,255,.28)}
+  #btnFire{
+    right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));
+    width:92px;height:92px;background:rgba(226,90,64,.26);border-color:rgba(255,140,110,.5);
+  }
+  /* the hit area reaches past the drawn circle; the ring stays the same size */
+  #btnFire::before{content:'';position:absolute;inset:-10px;border-radius:50%}
+  #stick::before{content:'';position:absolute;left:-14px;right:-8px;top:-6px;bottom:-14px;border-radius:50%}
+  #btnReload{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom));
+    width:60px;height:60px;
+  }
+  #btnJump{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(170px + env(safe-area-inset-bottom));
+    width:60px;height:60px;
+  }
+  #btnSwap{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));
+    width:60px;height:60px;font-size:11px;
+  }
+  #btnAds{
+    right:calc(24px + env(safe-area-inset-right));bottom:calc(130px + env(safe-area-inset-bottom));
+    width:62px;height:62px;font-size:11px;background:rgba(120,180,235,.18);border-color:rgba(160,205,255,.45);
+  }
+  #btnSprint{
+    right:calc(126px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));
+    width:60px;height:60px;display:none;
+  }
+
+  /* ---------- start / pause overlay ---------- */
+  #overlay{
+    position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%, rgba(20,26,34,.72), rgba(6,8,11,.92));
+    backdrop-filter:blur(7px);transition:opacity .35s
+  }
+  /* a faded-out panel must not keep catching taps: its children set their own
+     pointer-events, so hiding the parent is not enough */
+  #overlay.hide{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s, visibility 0s .35s}
+  #overlay.hide *{pointer-events:none!important}
+  #panel{max-width:min(520px,88vw);text-align:center;padding:8px}
+  #panel h1{
+    margin:0 0 6px;font:700 clamp(22px,5vw,32px)/1.1 ui-sans-serif,system-ui;letter-spacing:-.01em;
+  }
+  #panel .sub{color:rgba(255,255,255,.6);font-size:13px;margin:0 0 18px}
+  #keys{display:grid;grid-template-columns:auto auto;gap:6px 16px;justify-content:center;
+    font:500 13px/1.5 ui-sans-serif,system-ui;color:rgba(255,255,255,.78);margin:0 0 20px}
+  #keys b{font-weight:600;color:#fff}
+  #start{
+    pointer-events:auto;cursor:pointer;border:0;border-radius:999px;padding:13px 30px;
+    font:600 15px/1 ui-sans-serif,system-ui;letter-spacing:.02em;color:#0a0d11;
+    background:linear-gradient(180deg,#eef4f8,#c7d3dc);box-shadow:0 6px 24px rgba(0,0,0,.45)
+  }
+  #start:active{transform:translateY(1px)}
+  #loadbar{width:200px;height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin:18px auto 0;overflow:hidden}
+  #loadfill{height:100%;width:0%;background:linear-gradient(90deg,#8fb6cf,#e8f2f8);transition:width .2s}
+  #settings{
+    display:grid;gap:8px;justify-content:center;margin:0 0 18px;
+    font:500 12px/1.4 ui-sans-serif,system-ui;color:rgba(255,255,255,.72)
+  }
+  #settings label{display:flex;align-items:center;gap:10px;justify-content:space-between}
+  #settings input[type=range]{
+    -webkit-appearance:none;appearance:none;width:150px;height:3px;border-radius:2px;
+    background:rgba(255,255,255,.25);outline:none;pointer-events:auto
+  }
+  #settings input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#e8f2f8;
+    border:1px solid rgba(0,0,0,.35);cursor:pointer
+  }
+  #settings input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#e8f2f8}
+  #settings b{font:600 12px/1 ui-monospace,Menlo,monospace;color:#fff;min-width:34px;text-align:right}
+  #err{color:#ff8a76;font:500 12px/1.5 ui-monospace,monospace;margin-top:12px;white-space:pre-wrap;text-align:left;max-height:120px;overflow:auto}
+  .touchOnly{display:none}
+  body.touch .touchOnly{display:grid}
+  body.touch #keys{display:none}
+  body.touch #panel .sub.desktop{display:none}
+  body.touch #hint{display:none}
+
+  /* ---------- driving HUD ---------- */
+  #carHud{
+    position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
+    display:none;align-items:flex-end;gap:14px;padding:10px 16px 11px;border-radius:14px;
+    background:linear-gradient(180deg,rgba(8,12,15,.55),rgba(6,9,12,.72));
+    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(7px);
+    color:#eef3f6;font:600 12px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;
+    text-shadow:0 1px 3px rgba(0,0,0,.8);
+  }
+  #carHud.on{display:flex}
+  #carSpeedWrap{display:flex;align-items:baseline;gap:4px}
+  #carSpeed{font:700 34px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.02em}
+  #carSpeedWrap span{font-size:11px;opacity:.55;letter-spacing:.1em}
+  #carGearBox{display:flex;flex-direction:column;align-items:center;gap:4px}
+  #carGear{font:700 24px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8ee6a8}
+  #carGearBox b{font-size:9px;opacity:.45;letter-spacing:.12em;font-weight:600}
+  #carRpmWrap{width:150px;display:flex;flex-direction:column;gap:6px}
+  #carRpmBar{height:6px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+  #carRpmFill{height:100%;width:12%;border-radius:3px;background:linear-gradient(90deg,#4fd07e,#d9e05a 62%,#ff6a4a);transition:width .08s linear}
+  #carTags{display:flex;gap:8px;align-items:center;font-size:10px;letter-spacing:.1em}
+  #carMode{padding:3px 7px;border-radius:6px;background:rgba(120,220,160,.16);border:1px solid rgba(120,220,160,.4);color:#a9f0c2}
+  #carEngine{opacity:.6}
+  #carBrake{opacity:.18;color:#ff8a76}
+  #carBrake.on{opacity:1;text-shadow:0 0 8px rgba(255,90,60,.8)}
+  #carView{position:absolute;left:50%;top:64px;transform:translateX(-50%);opacity:0;font:600 11px/1 ui-monospace,monospace;letter-spacing:.16em;color:rgba(255,255,255,.8);transition:opacity .3s}
+  #carView.flash{opacity:1}
+  #carPrompt{
+    position:absolute;left:50%;top:58%;transform:translate(-50%,0);opacity:0;pointer-events:none;
+    padding:9px 15px;border-radius:10px;background:rgba(8,12,15,.62);border:1px solid rgba(255,255,255,.18);
+    backdrop-filter:blur(6px);color:#eef3f6;font:600 12px/1 ui-sans-serif,system-ui;letter-spacing:.06em;
+    transition:opacity .16s;
+  }
+  #carPrompt.on{opacity:1}
+  #carPrompt kbd{display:inline-block;padding:1px 6px;margin-right:7px;border-radius:5px;background:rgba(255,255,255,.16);font:700 11px/1.5 ui-monospace,monospace}
+  body.driving #crosshair,body.driving #ammo,body.driving #weaponName,body.driving #reload{display:none}
+  body.driving #btnFire,body.driving #btnReload,body.driving #btnJump,body.driving #btnSwap,body.driving #btnAds{display:none!important}
+  /* ---------- driving touch controls: plain arrows and pedals ---------- */
+  #btnDrive,#btnLeft,#btnRight,#btnGas,#btnBrake,#btnCam,#btnMode{display:none}
+  body.touch #btnDrive{display:flex}
+  body.touch.driving #btnLeft,body.touch.driving #btnRight,body.touch.driving #btnGas,
+  body.touch.driving #btnBrake,body.touch.driving #btnCam,body.touch.driving #btnMode{display:flex}
+  body.driving #stick,body.driving #knob{display:none!important}
+  #btnLeft,#btnRight,#btnGas,#btnBrake{width:80px;height:80px;font-size:26px;bottom:calc(10px + env(safe-area-inset-bottom))}
+  #btnLeft{left:calc(16px + env(safe-area-inset-left))}
+  #btnRight{left:calc(108px + env(safe-area-inset-left))}
+  #btnGas{right:calc(16px + env(safe-area-inset-right))}
+  #btnBrake{right:calc(108px + env(safe-area-inset-right));font-size:13px;letter-spacing:.08em}
+  #btnDrive{right:calc(16px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:66px;height:66px;font-size:13px}
+  #btnCam{left:calc(16px + env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));width:56px;height:56px;font-size:11px}
+  #btnMode{left:calc(16px + env(safe-area-inset-left));top:calc(162px + env(safe-area-inset-top));width:56px;height:56px;font-size:12px}
+  body.touch #carHud{bottom:auto;top:calc(10px + env(safe-area-inset-top));padding:8px 12px 9px;gap:10px}
+  body.touch #carSpeed{font-size:26px}
+  body.touch #carRpmWrap{width:110px}
+  body.touch #carView{top:calc(72px + env(safe-area-inset-top))}
+
+  /* ---------- mission HUD, health and results ---------- */
+  #objective{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);
+    display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:12px;
+    background:rgba(12,16,20,.62);border:1px solid rgba(255,255,255,.1);
+    font:600 13px/1.35 ui-sans-serif,system-ui;color:#eaf2f8;pointer-events:none;z-index:9;max-width:min(92vw,560px);white-space:nowrap;overflow:hidden}
+  #objective b{font-weight:800;color:#ffd479;letter-spacing:.02em}
+  #objective em{font-style:normal;color:#9fb3c4;font-weight:700}
+  #healthWrap{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));
+    display:flex;align-items:center;gap:8px;z-index:9;pointer-events:none}
+  #healthBar{width:150px;height:10px;border-radius:6px;background:rgba(8,12,16,.66);border:1px solid rgba(255,255,255,.14);overflow:hidden}
+  #healthFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#57d68a,#8fe36a);transition:width .18s linear}
+  #healthFill.low{background:linear-gradient(90deg,#e0563f,#f0913a)}
+  #healthNum{font:800 12px/1 ui-monospace,monospace;color:#dfe9f1;min-width:30px}
+  #dmgDir{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .18s linear}
+  #dmgDir i{position:absolute;left:50%;top:50%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;
+    border-top:4px solid rgba(224,86,63,.85);filter:blur(.4px)}
+  #results{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,9,12,.72);z-index:20;backdrop-filter:blur(3px)}
+  #results.on{display:grid}
+  #resPanel{min-width:min(92vw,380px);padding:22px 24px;border-radius:16px;background:rgba(14,19,24,.94);
+    border:1px solid rgba(255,255,255,.12);color:#eaf2f8;font:500 14px/1.5 ui-sans-serif,system-ui;text-align:center}
+  #resTitle{margin:0 0 4px;font:800 20px/1.2 ui-sans-serif,system-ui;letter-spacing:.04em;color:#ffd479}
+  #resScore{font:800 40px/1 ui-monospace,monospace;margin:6px 0 12px}
+  #resRows{list-style:none;margin:0 0 12px;padding:0;text-align:left}
+  #resRows li{display:flex;justify-content:space-between;gap:16px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:13px;color:#c9d6e0}
+  #resRows li b{color:#fff;font-weight:700}
+  #resMedals{display:flex;justify-content:center;gap:8px;margin-bottom:14px;font-size:22px}
+  #resButtons{display:flex;gap:10px;justify-content:center}
+  #resButtons button{flex:1;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.08);color:#fff;font:700 13px/1 ui-sans-serif,system-ui;cursor:pointer}
+  #resButtons button:hover{background:rgba(255,255,255,.16)}
+
+  #missions{position:fixed;inset:0;display:none;place-items:center;background:rgba(6,9,12,.78);z-index:22;backdrop-filter:blur(3px)}
+  #missions.on{display:grid}
+  #misPanel{width:min(94vw,620px);max-height:86vh;padding:16px;border-radius:16px;background:rgba(14,19,24,.96);
+    border:1px solid rgba(255,255,255,.12);color:#eaf2f8;font:500 14px/1.45 ui-sans-serif,system-ui;
+    display:flex;flex-direction:column;min-height:0}
+  /* the list scrolls, the heading and Close stay put, so nothing runs off the
+     bottom edge of a phone with no sign that it can be scrolled */
+  #misGrid{overflow-y:auto;min-height:0;padding-right:2px}
+  #misPanel h2{margin:0 0 14px;font:800 17px/1.2 ui-sans-serif,system-ui;letter-spacing:.06em;color:#ffd479;text-align:center}
+  #misGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  @media (max-width:520px){
+    #misGrid{grid-template-columns:1fr;gap:6px}
+    .mis{padding:7px 10px;gap:1px}
+    .mis b{font-size:12.5px}
+    .mis span{font-size:11px}
+    .mis em{font-size:10.5px}
+    #misPanel{padding:12px}
+    #misPanel h2{margin:0 0 8px;font-size:15px}
+  }
+  .mis{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:10px;text-align:left;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#eaf2f8;font:600 13px/1.3 ui-sans-serif,system-ui}
+  .mis:hover{background:rgba(255,255,255,.13)}
+  .mis b{font-weight:800;font-size:13px}
+  .mis span{font-weight:500;font-size:11.5px;color:#a9bccb}
+  .mis em{font-style:normal;font-size:11px;color:#ffd479;font-weight:700}
+  #misFoot{display:flex;justify-content:center;margin-top:14px}
+  #misFoot button{padding:9px 22px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);
+    color:#fff;font:700 13px/1 ui-sans-serif,system-ui;cursor:pointer}
+
+  /* objective bearing arrow inside the pill, and the off-screen edge marker */
+  #objBearing{display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;color:#ffd479;
+    font-size:13px;transform-origin:50% 50%;transition:transform .12s linear}
+  #objArrow{position:fixed;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;
+    padding:6px 9px;border-radius:999px;background:rgba(12,16,20,.66);border:1px solid rgba(255,212,121,.5);
+    color:#ffd479;font:800 11px/1 ui-monospace,monospace;pointer-events:none;z-index:10;
+    transform:translate(-50%,-50%)}
+  #objArrow.on{display:flex}
+  #objArrow i{display:block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;
+    border-bottom:11px solid #ffd479}
+
+  /* portrait / narrow phones: the objective pill moves to the left so it cannot
+     reach the ammo block, the brief truncates instead of wrapping, and health
+     moves up out from under the joystick */
+  @media (max-width:560px){
+    #objective{left:calc(10px + env(safe-area-inset-left));transform:none;
+      max-width:calc(100vw - 118px);padding:5px 9px;gap:6px;font-size:11px;flex-wrap:nowrap;overflow:hidden}
+    #objective b{font-size:10.5px;letter-spacing:.02em;white-space:nowrap}
+    #objective span{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+    #objective em{font-size:10.5px;white-space:nowrap;flex:0 0 auto}
+    #objBearing{width:11px;height:11px;font-size:11px;line-height:11px;flex:0 0 auto}
+    #healthWrap{bottom:auto;top:calc(46px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));gap:6px}
+    #healthBar{width:104px;height:8px}
+    #healthNum{font-size:11px;min-width:26px}
+    #perfHint{top:calc(66px + env(safe-area-inset-top));font-size:11px}
+    #fps{top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+    #perf{top:calc(126px + env(safe-area-inset-top))}
+  }
+</style>
+  <script type="module" crossorigin src="./assets/index-EO-ckWP5.js"></script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="objective"><em id="objBearing">▲</em><b id="objTitle">OBJECTIVE</b><span id="objText">Reach Valley Checkpoint</span><em id="objDist"></em></div>
+    <div id="objArrow"><i></i><b>0 m</b></div>
+    <div id="healthWrap"><div id="healthBar"><i id="healthFill"></i></div><span id="healthNum">100</span></div>
+    <div id="dmgDir" aria-hidden="true"><i></i></div>
+    <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
+    <div id="hitmark"><i></i><i></i><i></i><i></i></div>
+    <div id="reddot" aria-hidden="true"></div>
+    <div id="fps" role="button" tabindex="0" title="Performance and quality">-- FPS<i>i</i></div>
+    <div id="perf">
+      <div><span>fps</span><b id="perfFps">--</b></div>
+      <div><span>calls</span><b id="perfCalls">--</b></div>
+      <div><span>tris</span><b id="perfTris">--</b></div>
+      <div><span>chunks</span><b id="perfChunks">--</b></div>
+      <div><span>quality</span><b id="perfQual">--</b></div>
+    </div>
+    <div id="ammo"><span id="ammoMag">30</span><span class="sep">/</span><span id="ammoRes">∞</span></div>
+    <div id="weaponName">AK-47</div>
+    <button id="btnMute" aria-label="Mute sound" title="Mute">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="muteWaves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+    </button>
+    <button id="btnFullscreen" aria-label="Toggle fullscreen" title="Fullscreen">
+      <svg viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+    </button>
+    <div id="reload">RELOADING</div>
+    <div id="carHud">
+      <div id="carSpeedWrap"><b id="carSpeed">0</b><span>KM/H</span></div>
+      <div id="carGearBox"><b id="carGear">1</b><b>GEAR</b></div>
+      <div id="carRpmWrap">
+        <div id="carRpmBar"><div id="carRpmFill"></div></div>
+        <div id="carTags"><span id="carMode">4H</span><span id="carEngine">RUN</span><span id="carBrake">HB</span></div>
+      </div>
+    </div>
+    <div id="carPrompt"><kbd>E</kbd>Drive</div>
+    <div id="carView">CHASE</div>
+    <div id="hint">WASD move · Mouse look · Left click fire · Right click aim · R reload · Space jump</div>
+  </div>
+
+  <div id="touch">
+    <div id="stick"><div id="knob"></div></div>
+    <div class="tbtn" id="btnFire">FIRE</div>
+    <div class="tbtn" id="btnReload">RELOAD</div>
+    <div class="tbtn" id="btnJump">JUMP</div>
+    <div class="tbtn" id="btnSwap">SWAP</div>
+    <div class="tbtn" id="btnAds">ADS</div>
+  </div>
+
+    <div class="tbtn" id="btnDrive">E</div>
+    <div class="tbtn" id="btnLeft">◀</div>
+    <div class="tbtn" id="btnRight">▶</div>
+    <div class="tbtn" id="btnGas">▲</div>
+    <div class="tbtn" id="btnBrake">BRAKE</div>
+    <div class="tbtn" id="btnCam">CAM</div>
+    <div class="tbtn" id="btnMode">4WD</div>
+  <div id="missions">
+    <div id="misPanel">
+      <h2>MISSIONS</h2>
+      <div id="misGrid"></div>
+      <div id="misFoot"><button id="misClose">Close</button></div>
+    </div>
+  </div>
+  <div id="results">
+    <div id="resPanel">
+      <h2 id="resTitle">MISSION COMPLETE</h2>
+      <div id="resScore">0</div>
+      <ul id="resRows"></ul>
+      <div id="resMedals"></div>
+      <div id="resButtons"><button id="resRetry">Retry</button><button id="resNext">Next</button><button id="resMenu">Missions</button></div>
+    </div>
+  </div>
+  <div id="overlay">
+    <div id="panel">
+      <h1>Ridge Outpost</h1>
+      <p class="sub desktop">First-person prototype · one pistol · one map</p>
+      <div id="keys">
+        <b>WASD</b><span>move</span>
+        <b>Mouse</b><span>look</span>
+        <b>Left click</b><span>fire</span>
+        <b>Right click / Shift</b><span>aim down sights</span>
+        <b>R</b><span>reload</span>
+        <b>Space</b><span>jump</span>
+        <b>1 / 2 / 3</b><span>AK-47 · M416 · pistol</span>
+        <b>Esc</b><span>release cursor</span>
+      </div>
+      <div class="touchOnly" style="gap:6px 16px;justify-content:center;font:500 13px/1.5 ui-sans-serif,system-ui;color:rgba(255,255,255,.78);margin-bottom:20px">
+        <b>Left stick</b><span>move</span>
+        <b>Drag screen</b><span>look</span>
+        <b>FIRE</b><span>hold to shoot</span>
+        <b>FIRE + drag</b><span>shoot and aim together</span>
+        <b>ADS</b><span>hold to aim, drag to control recoil</span>
+      </div>
+      <div id="settings">
+        <label for="sensLook">Look speed <input id="sensLook" type="range" min="0.3" max="2.5" step="0.05" value="1" /><b id="sensLookVal">1.00</b></label>
+        <label for="sensAds">Aim (ADS) speed <input id="sensAds" type="range" min="0.2" max="1.5" step="0.05" value="0.65" /><b id="sensAdsVal">0.65</b></label>
+      </div>
+      <button id="start">Click to play</button>
+      <div id="loadbar"><div id="loadfill"></div></div>
+      <div id="err"></div>
+    </div>
+  </div>
+
+</body>
+</html>
