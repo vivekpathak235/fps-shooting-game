@@ -504,59 +504,48 @@ export class Mission {
       if (this.hud.arrow) this.hud.arrow.classList.remove('on');
       return;
     }
-    const v = this.markerPos.clone();
-    v.y += 5.2;
-    v.project(this.camera);
-    // at or past the far clip the diamond is not actually drawn, so it must not
-    // count as visible: that was the state with no arrow and no diamond at all
-    const behind = v.z >= 0.999;
-    let x = v.x;
-    let y = v.y;
-    if (behind) {
-      x = -x;
-      y = -y;
-      // straight behind him projects to the middle: send the arrow to the
-      // bottom edge so it points somewhere he can act on
-      if (Math.abs(x) < 0.05 && Math.abs(y) < 0.05) { x = 0; y = -1; }
-    }
+    // screen-space direction from the camera basis, never from a projection
+    // that goes undefined past the far plane: an arrow that vanishes or lands
+    // in the wrong place at range is worse than no arrow at all
+    const cam = this.camera;
+    const fwd = new THREE.Vector3();
+    cam.getWorldDirection(fwd);
+    const right = new THREE.Vector3().crossVectors(fwd, cam.up).normalize();
+    const toT = new THREE.Vector3(this.markerPos.x, this.markerPos.y + 5.2, this.markerPos.z).sub(cam.position);
     const dist = this.distanceToMarker();
-    // the diamond is only a usable signal up close; beyond that the arrow is
-    // the waypoint, and it carries the metres with it
-    const onScreen = !behind && Math.abs(x) < 0.9 && Math.abs(y) < 0.82 && dist <= 55;
+    const flat = Math.hypot(toT.x, toT.z) || 1;
+    const ahead = (toT.x * fwd.x + toT.z * fwd.z) / flat;   // 1 = dead ahead, -1 = behind
+    const side = (toT.x * right.x + toT.z * right.z) / flat; // 1 = to his right
+    const ang = Math.atan2(side, ahead);                     // 0 = up on screen
     const W = window.innerWidth;
     const H = window.innerHeight;
     const portrait = H > W;
-    // keep clear of the stick and the buttons: side margins, and a lower bound
-    // above the touch cluster in portrait
     const mX = portrait ? 0.16 : 0.1;
     const topM = 0.16;
     const botM = portrait ? 0.52 : 0.3;
+    // the diamond only counts when it is genuinely in front, close enough to
+    // read, and inside the frame
+    const onScreen = ahead > 0.2 && dist <= 55 && Math.abs(side) < 0.9 && ahead > 0.45;
     if (this.hud.arrow) {
       if (onScreen) {
         this.hud.arrow.classList.remove('on');
       } else {
+        const x = Math.sin(ang);
+        const y = Math.cos(ang);
         const cx = Math.max(mX, Math.min(1 - mX, (x + 1) / 2));
         const cy = Math.max(topM, Math.min(1 - botM, (1 - y) / 2));
         this.hud.arrow.classList.add('on');
         this.hud.arrow.style.left = (cx * W).toFixed(0) + 'px';
         this.hud.arrow.style.top = (cy * H).toFixed(0) + 'px';
-        const ang = Math.atan2(x, y) * 180 / Math.PI; // screen-space, 0 = up
         const glyph = this.hud.arrow.firstElementChild;
-        if (glyph) glyph.style.transform = 'rotate(' + (-ang + 180).toFixed(0) + 'deg)';
-        if (this.hud.arrowText) this.hud.arrowText.textContent = Math.round(this.distanceToMarker()) + ' m';
+        if (glyph) glyph.style.transform = 'rotate(' + (-ang * 180 / Math.PI).toFixed(0) + 'deg)';
+        if (this.hud.arrowText) this.hud.arrowText.textContent = Math.round(dist) + ' m';
       }
     }
-    // bearing arrow inside the objective pill: rotate by the angle between the
-    // camera's forward direction and the direction to the marker
+    // bearing arrow inside the objective pill: same camera-relative angle as
+    // the edge arrow, so the two can never disagree
     if (this.hud.bearing) {
-      const dx = this.markerPos.x - this.player.pos.x;
-      const dz = this.markerPos.z - this.player.pos.z;
-      const worldAng = Math.atan2(dx, dz);
-      // the camera looks down -Z at yaw 0, so the forward heading is yaw + PI:
-      // without that half turn the arrow pointed backwards
-      let rel = (worldAng - this.player.yaw) * 180 / Math.PI - 180;
-      rel = ((rel + 540) % 360) - 180;
-      this.hud.bearing.style.transform = 'rotate(' + (-rel).toFixed(0) + 'deg)';
+      this.hud.bearing.style.transform = 'rotate(' + (-ang * 180 / Math.PI).toFixed(0) + 'deg)';
     }
   }
 
