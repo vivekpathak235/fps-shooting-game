@@ -192,7 +192,10 @@ class Enemy {
           }
         }
       }
-    } else if (this.home && Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > this.leash) {
+    } else if (!this.hasLineOfSight(player) || (this.home && Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) > this.leash)) {
+      // no line of sight, or too far from the post: hold the position instead of
+      // walking round the landmark to find him. Breaking sight has to mean
+      // something, otherwise cover is decorative.
       // back to the post: the fight happens at the landmark, not halfway to him
       const back = new THREE.Vector3(this.home.x - this.pos.x, 0, this.home.z - this.pos.z);
       const d = back.length();
