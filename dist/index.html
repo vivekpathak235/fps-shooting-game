@@ -188,7 +188,10 @@
     background:radial-gradient(circle at 50% 40%, rgba(20,26,34,.72), rgba(6,8,11,.92));
     backdrop-filter:blur(7px);transition:opacity .35s
   }
-  #overlay.hide{opacity:0;pointer-events:none}
+  /* a faded-out panel must not keep catching taps: its children set their own
+     pointer-events, so hiding the parent is not enough */
+  #overlay.hide{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s, visibility 0s .35s}
+  #overlay.hide *{pointer-events:none!important}
   #panel{max-width:min(520px,88vw);text-align:center;padding:8px}
   #panel h1{
     margin:0 0 6px;font:700 clamp(22px,5vw,32px)/1.1 ui-sans-serif,system-ui;letter-spacing:-.01em;
