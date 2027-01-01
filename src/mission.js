@@ -507,14 +507,22 @@ export class Mission {
     const v = this.markerPos.clone();
     v.y += 5.2;
     v.project(this.camera);
-    const behind = v.z > 1;
+    // at or past the far clip the diamond is not actually drawn, so it must not
+    // count as visible: that was the state with no arrow and no diamond at all
+    const behind = v.z >= 0.999;
     let x = v.x;
     let y = v.y;
     if (behind) {
       x = -x;
       y = -y;
+      // straight behind him projects to the middle: send the arrow to the
+      // bottom edge so it points somewhere he can act on
+      if (Math.abs(x) < 0.05 && Math.abs(y) < 0.05) { x = 0; y = -1; }
     }
-    const onScreen = !behind && Math.abs(x) < 0.9 && Math.abs(y) < 0.82;
+    const dist = this.distanceToMarker();
+    // the diamond is only a usable signal up close; beyond that the arrow is
+    // the waypoint, and it carries the metres with it
+    const onScreen = !behind && Math.abs(x) < 0.9 && Math.abs(y) < 0.82 && dist <= 55;
     const W = window.innerWidth;
     const H = window.innerHeight;
     const portrait = H > W;
