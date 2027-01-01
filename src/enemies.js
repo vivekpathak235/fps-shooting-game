@@ -118,11 +118,11 @@ class Enemy {
 
   // nothing shoots through the landmark, the rocks or the ground: the shot is
   // only taken with a clear line from the muzzle to the player's chest
-  hasLineOfSight(player) {
+  hasLineOfSight(player, fresh = false) {
     const fn = this.manager && this.manager.losCheck;
     if (!fn) return true;
     const now = performance.now();
-    if (this.losAt && now - this.losAt < 220) return this.losSeen !== false;
+    if (!fresh && this.losAt && now - this.losAt < 220) return this.losSeen !== false;
     this.losAt = now;
     this.losSeen = fn(this.pos, player.pos) !== false;
     return this.losSeen;
@@ -181,7 +181,9 @@ class Enemy {
             this.burstT = 0;
           }
           this.burstT -= dt;
-          if (this.burstLeft > 0 && this.burstT <= 0 && this.fireGap <= 0) {
+          // the trigger is pulled only with a clear line at that instant: a burst
+          // must not keep landing after he steps behind cover
+          if (this.burstLeft > 0 && this.burstT <= 0 && this.fireGap <= 0 && this.hasLineOfSight(player, true)) {
             this.burstLeft--;
             this.burstT = 0.14;
             this.fireGap = 0.9 + Math.random() * 0.8;

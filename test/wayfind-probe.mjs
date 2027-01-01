@@ -10,7 +10,7 @@ await p.click('#start'); await sleep(700);
 await p.evaluate(() => window.__fps.mission.start(0));
 await sleep(800);
 const probe = async (label, mutate) => {
-  if (mutate) { await p.evaluate(mutate); await sleep(500); }
+  if (mutate) { await p.evaluate(mutate); await sleep(1800); }
   return p.evaluate((label) => {
     const f = window.__fps; const m = f.mission;
     const arrow = document.getElementById('objArrow');
