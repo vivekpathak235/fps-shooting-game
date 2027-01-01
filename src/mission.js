@@ -552,7 +552,9 @@ export class Mission {
       const dx = this.markerPos.x - this.player.pos.x;
       const dz = this.markerPos.z - this.player.pos.z;
       const worldAng = Math.atan2(dx, dz);
-      let rel = (worldAng - this.player.yaw) * 180 / Math.PI;
+      // the camera looks down -Z at yaw 0, so the forward heading is yaw + PI:
+      // without that half turn the arrow pointed backwards
+      let rel = (worldAng - this.player.yaw) * 180 / Math.PI - 180;
       rel = ((rel + 540) % 360) - 180;
       this.hud.bearing.style.transform = 'rotate(' + (-rel).toFixed(0) + 'deg)';
     }
