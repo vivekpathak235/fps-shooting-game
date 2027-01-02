@@ -20,17 +20,20 @@ const NO_DAMAGE = 250;
 const ACCURACY_BONUS = 150;
 const ACCURACY_MIN = 0.4;
 
+// Every mission is two acts: clear the site, then take it and hold it for
+// hold seconds while a counterattack comes in. Valley Checkpoint had this from
+// the start; the other nine now run the same second act.
 export const MISSIONS = [
   { id: 'checkpoint-valley', site: 'checkpoint-valley', name: 'Valley Checkpoint', brief: 'Clear the checkpoint', hostiles: 6, engageRange: 70, hold: 30 },
-  { id: 'checkpoint-forest', site: 'checkpoint-forest', name: 'Blackpine Gate', brief: 'Clear the forest checkpoint', hostiles: 5, engageRange: 70 },
-  { id: 'watchtower-crags', site: 'watchtower-crags', name: 'Crags Watchtower', brief: 'Capture the watchtower', hostiles: 5, engageRange: 70 },
-  { id: 'camp-forest', site: 'camp-forest', name: 'Blackpine Camp', brief: 'Destroy the camp', hostiles: 6, engageRange: 70 },
-  { id: 'settlement-plains', site: 'settlement-plains', name: 'Plains Settlement', brief: 'Reach the ally in the settlement', hostiles: 6, engageRange: 80 },
-  { id: 'bunker-alpine', site: 'bunker-alpine', name: 'Alpine Bunker', brief: 'Recover the intel at the bunker', hostiles: 5, engageRange: 70 },
-  { id: 'ruins-ridge', site: 'ruins-ridge', name: 'Ridgeline Ruins', brief: 'Eliminate the patrol at the ruins', hostiles: 4, engageRange: 70 },
-  { id: 'depot-ridge', site: 'depot-ridge', name: 'Ridge Depot', brief: 'Defend the depot', hostiles: 6, engageRange: 70 },
-  { id: 'convoy-crags', site: 'convoy-crags', name: 'Abandoned Convoy', brief: 'Recover the cargo at the convoy', hostiles: 5, engageRange: 70 },
-  { id: 'rolled-plains', site: 'rolled-plains', name: 'Rolled Truck', brief: 'Investigate the rolled truck', hostiles: 4, engageRange: 70 },
+  { id: 'checkpoint-forest', site: 'checkpoint-forest', name: 'Blackpine Gate', brief: 'Clear the forest checkpoint', hostiles: 5, engageRange: 70, hold: 30 },
+  { id: 'watchtower-crags', site: 'watchtower-crags', name: 'Crags Watchtower', brief: 'Capture the watchtower', hostiles: 5, engageRange: 70, hold: 30 },
+  { id: 'camp-forest', site: 'camp-forest', name: 'Blackpine Camp', brief: 'Destroy the camp', hostiles: 6, engageRange: 70, hold: 30 },
+  { id: 'settlement-plains', site: 'settlement-plains', name: 'Plains Settlement', brief: 'Reach the ally in the settlement', hostiles: 6, engageRange: 80, hold: 30 },
+  { id: 'bunker-alpine', site: 'bunker-alpine', name: 'Alpine Bunker', brief: 'Recover the intel at the bunker', hostiles: 5, engageRange: 70, hold: 30 },
+  { id: 'ruins-ridge', site: 'ruins-ridge', name: 'Ridgeline Ruins', brief: 'Eliminate the patrol at the ruins', hostiles: 4, engageRange: 70, hold: 30 },
+  { id: 'depot-ridge', site: 'depot-ridge', name: 'Ridge Depot', brief: 'Defend the depot', hostiles: 6, engageRange: 70, hold: 30 },
+  { id: 'convoy-crags', site: 'convoy-crags', name: 'Abandoned Convoy', brief: 'Recover the cargo at the convoy', hostiles: 5, engageRange: 70, hold: 30 },
+  { id: 'rolled-plains', site: 'rolled-plains', name: 'Rolled Truck', brief: 'Investigate the rolled truck', hostiles: 4, engageRange: 70, hold: 30 },
 ];
 
 function el(id) {

@@ -640,7 +640,24 @@ function updateHud(dt) {
 }
 
 let lastTime = performance.now();
+// The frame body is wrapped: one exception used to skip the requestAnimationFrame
+// at the end of the loop and end the game for good - the screen went black while
+// the HUD stayed up (the way it died on his phone on 2 Jan). Now a bad frame is
+// recorded and the loop carries on.
 function loop(now) {
+  try {
+    frame(now);
+  } catch (e) {
+    if (errors.length > 24) errors.shift();
+    errors.push(String(e && e.stack ? e.stack : e));
+    if (errBox) errBox.textContent = errors.slice(-4).join('\n');
+    if (typeof console !== 'undefined' && console.error) console.error(e);
+    renderer.info.autoReset = true;
+  }
+  requestAnimationFrame(loop);
+}
+
+function frame(now) {
   const raw = (now - lastTime) / 1000;
   lastTime = now;
   const dt = Math.min(0.05, Math.max(0.0001, raw));
@@ -698,7 +715,6 @@ function loop(now) {
   lastCalls = renderer.info.render.calls;
   lastTris = renderer.info.render.triangles;
   renderer.info.autoReset = true;
-  requestAnimationFrame(loop);
 }
 
 let autoFullscreenTried = false;

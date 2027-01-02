@@ -1,0 +1,420 @@
+{
+  "url": "http://127.0.0.1:8099/",
+  "startedAt": "2027-01-02T10:12:50.078Z",
+  "runs": [
+    {
+      "size": "360x640",
+      "missionIndex": 0,
+      "steps": {
+        "select": {
+          "cards": 10,
+          "cardLabel": "Valley CheckpointClear the checkpointbest —",
+          "missionId": "checkpoint-valley",
+          "missionName": "Valley Checkpoint",
+          "hold": 30,
+          "state": "travel",
+          "dist": 170,
+          "hp": 100,
+          "listOpen": false
+        },
+        "approach": {
+          "state": "fight",
+          "spawned": 6,
+          "alive": 6,
+          "dist": 40,
+          "hp": 100,
+          "objText": "6 left"
+        },
+        "clear": {
+          "state": "hold",
+          "kills": 6,
+          "spawned": 6,
+          "alive": 0,
+          "holdT": 0,
+          "holdRadius": 16,
+          "hp": 100,
+          "objText": "",
+          "objDist": "↩ 30 s"
+        },
+        "stand": {
+          "state": "hold",
+          "holdT": 0.2,
+          "left": 30,
+          "dist": 0,
+          "inZone": true,
+          "hp": 100,
+          "objTitle": "VALLEY CHECKPOINT",
+          "objText": "",
+          "objDist": "30 s"
+        },
+        "holdA": {
+          "state": "hold",
+          "holdT": 15.2,
+          "left": 15,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 0,
+          "peakAlive": 0,
+          "alive": 2,
+          "objText": "",
+          "objDist": "15 s"
+        },
+        "holdB": {
+          "state": "done",
+          "holdT": 30,
+          "left": 0,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 2,
+          "peakAlive": 2,
+          "alive": 0,
+          "objText": "Complete",
+          "objDist": ""
+        },
+        "result": {
+          "state": "done",
+          "resultsOn": true,
+          "title": "MISSION COMPLETE",
+          "score": "1950",
+          "medals": "★★★",
+          "rows": [
+            "Kills6 / 6",
+            "Headshots0",
+            "Accuracy0%",
+            "Time0 s",
+            "Damage taken0",
+            "Time bonus+600",
+            "No damage+250",
+            "Accuracy bonus+0",
+            "Best1950 (new)"
+          ],
+          "elapsed": 0,
+          "kills": 6,
+          "damageTaken": 0,
+          "errors": []
+        }
+      },
+      "frames": [
+        "/workspace/fps/test/hold-out/hold-start-360x640-m0.png",
+        "/workspace/fps/test/hold-out/hold-mid-360x640-m0.png",
+        "/workspace/fps/test/hold-out/hold-done-360x640-m0.png"
+      ],
+      "problems": [],
+      "ms": 17499
+    },
+    {
+      "size": "360x640",
+      "missionIndex": 1,
+      "steps": {
+        "select": {
+          "cards": 10,
+          "cardLabel": "Blackpine GateClear the forest checkpointbest —",
+          "missionId": "checkpoint-forest",
+          "missionName": "Blackpine Gate",
+          "hold": 30,
+          "state": "travel",
+          "dist": 170,
+          "hp": 100,
+          "listOpen": false
+        },
+        "approach": {
+          "state": "fight",
+          "spawned": 5,
+          "alive": 5,
+          "dist": 40,
+          "hp": 100,
+          "objText": "5 left"
+        },
+        "clear": {
+          "state": "hold",
+          "kills": 5,
+          "spawned": 5,
+          "alive": 0,
+          "holdT": 0,
+          "holdRadius": 16,
+          "hp": 100,
+          "objText": "",
+          "objDist": "↩ 30 s"
+        },
+        "stand": {
+          "state": "hold",
+          "holdT": 0.2,
+          "left": 30,
+          "dist": 0,
+          "inZone": true,
+          "hp": 100,
+          "objTitle": "BLACKPINE GATE",
+          "objText": "",
+          "objDist": "30 s"
+        },
+        "holdA": {
+          "state": "hold",
+          "holdT": 15.1,
+          "left": 15,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 0,
+          "peakAlive": 0,
+          "alive": 2,
+          "objText": "",
+          "objDist": "15 s"
+        },
+        "holdB": {
+          "state": "done",
+          "holdT": 30,
+          "left": 0,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 2,
+          "peakAlive": 2,
+          "alive": 0,
+          "objText": "Complete",
+          "objDist": ""
+        },
+        "result": {
+          "state": "done",
+          "resultsOn": true,
+          "title": "MISSION COMPLETE",
+          "score": "1850",
+          "medals": "★★",
+          "rows": [
+            "Kills5 / 5",
+            "Headshots0",
+            "Accuracy0%",
+            "Time0 s",
+            "Damage taken0",
+            "Time bonus+600",
+            "No damage+250",
+            "Accuracy bonus+0",
+            "Best1850 (new)"
+          ],
+          "elapsed": 0,
+          "kills": 5,
+          "damageTaken": 0,
+          "errors": []
+        }
+      },
+      "frames": [
+        "/workspace/fps/test/hold-out/hold-start-360x640-m1.png",
+        "/workspace/fps/test/hold-out/hold-mid-360x640-m1.png",
+        "/workspace/fps/test/hold-out/hold-done-360x640-m1.png"
+      ],
+      "problems": [],
+      "ms": 11520
+    },
+    {
+      "size": "360x640",
+      "missionIndex": 2,
+      "steps": {
+        "select": {
+          "cards": 10,
+          "cardLabel": "Crags WatchtowerCapture the watchtowerbest —",
+          "missionId": "watchtower-crags",
+          "missionName": "Crags Watchtower",
+          "hold": 30,
+          "state": "travel",
+          "dist": 170,
+          "hp": 100,
+          "listOpen": false
+        },
+        "approach": {
+          "state": "fight",
+          "spawned": 5,
+          "alive": 5,
+          "dist": 40,
+          "hp": 100,
+          "objText": "5 left"
+        },
+        "clear": {
+          "state": "hold",
+          "kills": 5,
+          "spawned": 5,
+          "alive": 0,
+          "holdT": 0,
+          "holdRadius": 16,
+          "hp": 100,
+          "objText": "",
+          "objDist": "↩ 30 s"
+        },
+        "stand": {
+          "state": "hold",
+          "holdT": 0.2,
+          "left": 30,
+          "dist": 3,
+          "inZone": true,
+          "hp": 100,
+          "objTitle": "CRAGS WATCHTOWER",
+          "objText": "",
+          "objDist": "30 s"
+        },
+        "holdA": {
+          "state": "hold",
+          "holdT": 15.1,
+          "left": 15,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 0,
+          "peakAlive": 0,
+          "alive": 2,
+          "objText": "",
+          "objDist": "15 s"
+        },
+        "holdB": {
+          "state": "done",
+          "holdT": 30,
+          "left": 0,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 2,
+          "peakAlive": 2,
+          "alive": 0,
+          "objText": "Complete",
+          "objDist": ""
+        },
+        "result": {
+          "state": "done",
+          "resultsOn": true,
+          "title": "MISSION COMPLETE",
+          "score": "1850",
+          "medals": "★★",
+          "rows": [
+            "Kills5 / 5",
+            "Headshots0",
+            "Accuracy0%",
+            "Time0 s",
+            "Damage taken0",
+            "Time bonus+600",
+            "No damage+250",
+            "Accuracy bonus+0",
+            "Best1850 (new)"
+          ],
+          "elapsed": 0,
+          "kills": 5,
+          "damageTaken": 0,
+          "errors": []
+        }
+      },
+      "frames": [
+        "/workspace/fps/test/hold-out/hold-start-360x640-m2.png",
+        "/workspace/fps/test/hold-out/hold-mid-360x640-m2.png",
+        "/workspace/fps/test/hold-out/hold-done-360x640-m2.png"
+      ],
+      "problems": [],
+      "ms": 9843
+    },
+    {
+      "size": "360x640",
+      "missionIndex": 3,
+      "steps": {
+        "select": {
+          "cards": 10,
+          "cardLabel": "Blackpine CampDestroy the campbest —",
+          "missionId": "camp-forest",
+          "missionName": "Blackpine Camp",
+          "hold": 30,
+          "state": "travel",
+          "dist": 170,
+          "hp": 100,
+          "listOpen": false
+        },
+        "approach": {
+          "state": "fight",
+          "spawned": 6,
+          "alive": 6,
+          "dist": 40,
+          "hp": 100,
+          "objText": "6 left"
+        },
+        "clear": {
+          "state": "hold",
+          "kills": 6,
+          "spawned": 6,
+          "alive": 0,
+          "holdT": 0,
+          "holdRadius": 16,
+          "hp": 100,
+          "objText": "",
+          "objDist": "↩ 30 s"
+        },
+        "stand": {
+          "state": "hold",
+          "holdT": 0.2,
+          "left": 30,
+          "dist": 0,
+          "inZone": true,
+          "hp": 100,
+          "objTitle": "BLACKPINE CAMP",
+          "objText": "",
+          "objDist": "30 s"
+        },
+        "holdA": {
+          "state": "hold",
+          "holdT": 15.1,
+          "left": 15,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 0,
+          "peakAlive": 0,
+          "alive": 2,
+          "objText": "",
+          "objDist": "15 s"
+        },
+        "holdB": {
+          "state": "done",
+          "holdT": 30,
+          "left": 0,
+          "hp": 100,
+          "damage": 0,
+          "totalDamage": 0,
+          "killed": 2,
+          "peakAlive": 2,
+          "alive": 0,
+          "objText": "Complete",
+          "objDist": ""
+        },
+        "result": {
+          "state": "done",
+          "resultsOn": true,
+          "title": "MISSION COMPLETE",
+          "score": "1950",
+          "medals": "★★★",
+          "rows": [
+            "Kills6 / 6",
+            "Headshots0",
+            "Accuracy0%",
+            "Time0 s",
+            "Damage taken0",
+            "Time bonus+600",
+            "No damage+250",
+            "Accuracy bonus+0",
+            "Best1950 (new)"
+          ],
+          "elapsed": 0,
+          "kills": 6,
+          "damageTaken": 0,
+          "errors": []
+        }
+      },
+      "frames": [
+        "/workspace/fps/test/hold-out/hold-start-360x640-m3.png",
+        "/workspace/fps/test/hold-out/hold-mid-360x640-m3.png",
+        "/workspace/fps/test/hold-out/hold-done-360x640-m3.png"
+      ],
+      "problems": [],
+      "ms": 9290
+    }
+  ],
+  "failures": [],
+  "finishedAt": "2027-01-02T10:13:46.639Z",
+  "summary": {
+    "runs": 4,
+    "failures": 0
+  }
+}

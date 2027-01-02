@@ -198,14 +198,19 @@ class Enemy {
       // no line of sight, or too far from the post: hold the position instead of
       // walking round the landmark to find him. Breaking sight has to mean
       // something, otherwise cover is decorative.
-      // back to the post: the fight happens at the landmark, not halfway to him
-      const back = new THREE.Vector3(this.home.x - this.pos.x, 0, this.home.z - this.pos.z);
-      const d = back.length();
-      if (d > 1) {
-        back.normalize().multiplyScalar(this.speed * dt);
-        this.pos.x += back.x;
-        this.pos.z += back.z;
-        this.group.rotation.y = Math.atan2(back.x, back.z);
+      // back to the post: the fight happens at the landmark, not halfway to him.
+      // A wanderer spawned without a post has nothing to walk back to and holds
+      // where it stands - reading this.home unguarded killed the frame loop a
+      // second after start, which is the black screen he saw on 2 Jan.
+      if (this.home) {
+        const back = new THREE.Vector3(this.home.x - this.pos.x, 0, this.home.z - this.pos.z);
+        const d = back.length();
+        if (d > 1) {
+          back.normalize().multiplyScalar(this.speed * dt);
+          this.pos.x += back.x;
+          this.pos.z += back.z;
+          this.group.rotation.y = Math.atan2(back.x, back.z);
+        }
       }
     } else if (dist > 1.6) {
       toPlayer.normalize();
