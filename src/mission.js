@@ -69,8 +69,9 @@ export class Mission {
       text: el('objText'),
       dist: el('objDist'),
       bearing: el('objBearing'),
-      arrow: el('objArrow'),
-      arrowText: el('objArrow') ? el('objArrow').querySelector('b') : null,
+      nav: el('navBadge'),
+      navArrow: el('navArrow'),
+      navDist: el('navDist'),
       fill: el('healthFill'),
       num: el('healthNum'),
       dmg: el('dmgDir'),
@@ -502,54 +503,37 @@ export class Mission {
   // the objective pill so the direction is readable even at a glance. Clamped
   // inside a safe band so it never sits under the touch controls.
   updateIndicator() {
-    const show = (this.state === 'travel' || this.state === 'fight') && this.marker;
-    if (!show) {
-      if (this.hud.arrow) this.hud.arrow.classList.remove('on');
+    const dist = this.distanceToMarker();
+    // The badge is the wayfinder: an arrow that turns with the bearing and the
+    // live distance under it, on screen the whole time he has somewhere to go.
+    // It replaces the edge-only arrow, which vanished whenever the objective was
+    // in view and got clipped against the bottom of the screen when it was not.
+    // During the hold it only appears once he has drifted off the point.
+    const showBadge = this.state === 'travel' || this.state === 'fight' ||
+      (this.state === 'hold' && dist > (this.holdRadius || 16));
+    if (!showBadge) {
+      if (this.hud.nav) this.hud.nav.classList.remove('on');
       return;
     }
     // screen-space direction from the camera basis, never from a projection
-    // that goes undefined past the far plane: an arrow that vanishes or lands
-    // in the wrong place at range is worse than no arrow at all
+    // that goes undefined past the far plane
     const cam = this.camera;
     const fwd = new THREE.Vector3();
     cam.getWorldDirection(fwd);
     const right = new THREE.Vector3().crossVectors(fwd, cam.up).normalize();
     const toT = new THREE.Vector3(this.markerPos.x, this.markerPos.y + 5.2, this.markerPos.z).sub(cam.position);
-    const dist = this.distanceToMarker();
     const flat = Math.hypot(toT.x, toT.z) || 1;
-    const ahead = (toT.x * fwd.x + toT.z * fwd.z) / flat;   // 1 = dead ahead, -1 = behind
+    const ahead = (toT.x * fwd.x + toT.z * fwd.z) / flat;    // 1 = dead ahead
     const side = (toT.x * right.x + toT.z * right.z) / flat; // 1 = to his right
-    const ang = Math.atan2(side, ahead);                     // 0 = up on screen
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    const portrait = H > W;
-    const mX = portrait ? 0.16 : 0.1;
-    const topM = 0.16;
-    const botM = portrait ? 0.52 : 0.3;
-    // the diamond only counts when it is genuinely in front, close enough to
-    // read, and inside the frame
-    const onScreen = ahead > 0.2 && dist <= 55 && Math.abs(side) < 0.9 && ahead > 0.45;
-    if (this.hud.arrow) {
-      if (onScreen) {
-        this.hud.arrow.classList.remove('on');
-      } else {
-        const x = Math.sin(ang);
-        const y = Math.cos(ang);
-        const cx = Math.max(mX, Math.min(1 - mX, (x + 1) / 2));
-        const cy = Math.max(topM, Math.min(1 - botM, (1 - y) / 2));
-        this.hud.arrow.classList.add('on');
-        this.hud.arrow.style.left = (cx * W).toFixed(0) + 'px';
-        this.hud.arrow.style.top = (cy * H).toFixed(0) + 'px';
-        const glyph = this.hud.arrow.firstElementChild;
-        if (glyph) glyph.style.transform = 'rotate(' + (-ang * 180 / Math.PI).toFixed(0) + 'deg)';
-        if (this.hud.arrowText) this.hud.arrowText.textContent = Math.round(dist) + ' m';
-      }
+    const deg = Math.atan2(side, ahead) * 180 / Math.PI;     // 0 = up on screen
+    if (this.hud.nav) {
+      this.hud.nav.classList.add('on');
+      if (this.hud.navArrow) this.hud.navArrow.style.transform = 'rotate(' + deg.toFixed(0) + 'deg)';
+      if (this.hud.navDist) this.hud.navDist.textContent = Math.round(dist) + ' m';
     }
-    // bearing arrow inside the objective pill: same camera-relative angle as
-    // the edge arrow, so the two can never disagree
-    if (this.hud.bearing) {
-      this.hud.bearing.style.transform = 'rotate(' + (-ang * 180 / Math.PI).toFixed(0) + 'deg)';
-    }
+    // the small triangle in the objective pill turns with the same angle, so the
+    // two can never disagree
+    if (this.hud.bearing) this.hud.bearing.style.transform = 'rotate(' + deg.toFixed(0) + 'deg)';
   }
 
   // closing or opening: compare against the distance a second ago, not the last

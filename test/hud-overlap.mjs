@@ -7,7 +7,7 @@
 import puppeteer from 'puppeteer-core';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sizes = (process.env.SIZES || '1568x741,915x412,800x360,412x869').split(',').map((s) => s.split('x').map(Number));
-const IDS = ['objective', 'objArrow', 'navBadge', 'healthWrap', 'ammo', 'weaponName', 'fps', 'perf', 'btnMute', 'btnFullscreen',
+const IDS = ['objective', 'navBadge', 'healthWrap', 'ammo', 'weaponName', 'fps', 'perf', 'btnMute', 'btnFullscreen',
   'stick', 'btnFire', 'btnReload', 'btnJump', 'btnSwap', 'btnAds', 'hint', 'reload', 'missions', 'results',
   'btnDrive', 'btnLeft', 'btnRight', 'btnGas', 'btnBrake', 'btnCam', 'btnMode', 'carHud', 'carPrompt', 'carView'];
 const b = await puppeteer.launch({
@@ -61,9 +61,21 @@ for (const [w, h] of sizes) {
   await p.evaluate(() => window.__fps.mission.start(0));
   await sleep(800);
   await scan('gameplay');
-  await p.evaluate(() => { const f = window.__fps; f.player.yaw += Math.PI; f.advance(0.5); f.renderOnce(); });
-  await sleep(300);
-  await scan('objective-behind');
+  // wayfinding: put the objective square to his right and read the badge
+  const badge = await p.evaluate(() => {
+    const f = window.__fps, m = f.mission;
+    const s = f.world.sites.find((x) => x.id === m.mission.site);
+    f.setPos(s.x + 60, s.z, 0);
+    f.look(Math.atan2(-(s.x - (s.x + 60)), -(s.z - s.z)) + Math.PI / 2, -0.03);
+    f.advance(0.35);
+    f.renderOnce();
+    const el = document.getElementById('navArrow');
+    const st = getComputedStyle(el);
+    return { shown: document.getElementById('navBadge').classList.contains('on'), arrow: el.style.transform, dist: document.getElementById('navDist').textContent, bearing: document.getElementById('objBearing').style.transform, matrix: st.transform };
+  });
+  size.wayfinding = badge;
+  await p.screenshot({ path: '/workspace/fps/test/hold-out/wayfind-' + w + 'x' + h + '.png' });
+  await scan('objective-right');
   await p.evaluate(() => {
     const f = window.__fps; const m = f.mission;
     const s = f.world.sites.find((x) => x.id === m.mission.site);

@@ -350,16 +350,23 @@
   #misFoot button{padding:9px 22px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);
     color:#fff;font:700 13px/1 ui-sans-serif,system-ui;cursor:pointer}
 
-  /* objective bearing arrow inside the pill, and the off-screen edge marker */
+  /* the objective bearing arrow inside the pill, and the waypoint badge: an
+     arrow that turns with the bearing and the live distance under it, on screen
+     the whole time he has somewhere to go - the same badge his car game uses */
   #objBearing{display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;color:#ffd479;
     font-size:13px;transform-origin:50% 50%;transition:transform .12s linear}
-  #objArrow{position:fixed;left:0;top:0;display:none;flex-direction:column;align-items:center;gap:2px;
-    padding:6px 9px;border-radius:999px;background:rgba(12,16,20,.66);border:1px solid rgba(255,212,121,.5);
-    color:#ffd479;font:800 11px/1 ui-monospace,monospace;pointer-events:none;z-index:10;
-    transform:translate(-50%,-50%)}
-  #objArrow.on{display:flex}
-  #objArrow i{display:block;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;
-    border-bottom:11px solid #ffd479}
+  #navBadge{position:fixed;right:calc(10px + env(safe-area-inset-right));top:30%;width:64px;padding:7px 4px 6px;
+    border-radius:12px;background:rgba(12,16,20,.72);border:1px solid rgba(255,212,121,.45);color:#ffd479;
+    text-align:center;font:800 11px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;
+    pointer-events:none;z-index:9;display:none;backdrop-filter:blur(4px)}
+  #navBadge.on{display:block}
+  #navArrow{display:block;position:relative;width:24px;height:26px;margin:0 auto 3px;
+    transition:transform .12s linear;transform-origin:50% 50%}
+  #navArrow::before{content:'';position:absolute;left:50%;top:8px;margin-left:-2px;width:4px;height:17px;
+    background:#ffd479;border-radius:1px}
+  #navArrow::after{content:'';position:absolute;left:50%;top:0;margin-left:-8px;width:0;height:0;
+    border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:10px solid #ffd479}
+  #navDist{display:block;font-variant-numeric:tabular-nums;color:#ffd479}
 
   /* portrait / narrow phones: the objective pill moves to the left so it cannot
      reach the ammo block, the brief truncates instead of wrapping, and health
@@ -378,6 +385,37 @@
     #fps{top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
     #perf{top:calc(126px + env(safe-area-inset-top))}
   }
+
+  /* ---------- touch layout: nothing may overlap anything else ----------
+     Measured pairwise at 1568x741, 915x412, 800x360 and 412x869. Two columns on
+     the right - fire and ADS, then reload / jump / swap - health at the top
+     left, the car button on the left above the stick, and the waypoint badge
+     high on the right where neither thumb reaches. */
+  body.touch #healthWrap{left:calc(14px + env(safe-area-inset-left));top:calc(56px + env(safe-area-inset-top));bottom:auto}
+  body.touch #perfHint{top:calc(80px + env(safe-area-inset-top))}
+  body.touch #fps{left:calc(12px + env(safe-area-inset-left));top:calc(110px + env(safe-area-inset-top))}
+  body.touch #perf{left:calc(14px + env(safe-area-inset-left));top:calc(140px + env(safe-area-inset-top))}
+  body.touch #btnFire{right:calc(20px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))}
+  body.touch #btnAds{right:calc(24px + env(safe-area-inset-right));bottom:calc(128px + env(safe-area-inset-bottom))}
+  body.touch #btnReload{right:calc(130px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}
+  body.touch #btnJump{right:calc(130px + env(safe-area-inset-right));bottom:calc(94px + env(safe-area-inset-bottom))}
+  body.touch #btnSwap{right:calc(130px + env(safe-area-inset-right));bottom:calc(164px + env(safe-area-inset-bottom))}
+  body.touch #btnDrive{right:auto;left:calc(18px + env(safe-area-inset-left));bottom:calc(158px + env(safe-area-inset-bottom))}
+  body.touch #carPrompt{display:none}
+  body.touch.driving #objective{top:calc(64px + env(safe-area-inset-top))}
+  body.touch.driving #healthWrap{top:auto;bottom:calc(100px + env(safe-area-inset-bottom))}
+  body.touch.driving #btnCam{left:auto;right:calc(16px + env(safe-area-inset-right));top:calc(104px + env(safe-area-inset-top))}
+  body.touch.driving #btnMode{left:auto;right:calc(16px + env(safe-area-inset-right));top:calc(170px + env(safe-area-inset-top))}
+  body.touch.driving #carView{top:calc(106px + env(safe-area-inset-top))}
+  /* a short landscape screen has no room for a fourth thing in the left column:
+     the car button moves to the top of the right column, which leaves the stats
+     panel, the health bar and the stick their own space */
+  @media (max-height:430px){
+    body.touch #btnDrive{left:auto;right:calc(130px + env(safe-area-inset-right));bottom:calc(234px + env(safe-area-inset-bottom))}
+    /* the stats panel has no room in the left column either: it sits at the
+       bottom centre, clear of the stick and the fire cluster */
+    body.touch #perf{left:50%;transform:translateX(-50%);top:auto;bottom:calc(12px + env(safe-area-inset-bottom))}
+  }
 </style>
 </head>
 <body>
@@ -385,7 +423,7 @@
 
   <div id="hud">
     <div id="objective"><em id="objBearing">▲</em><b id="objTitle">OBJECTIVE</b><span id="objText">Reach Valley Checkpoint</span><em id="objDist"></em></div>
-    <div id="objArrow"><i></i><b>0 m</b></div>
+    <div id="navBadge"><i id="navArrow"></i><b id="navDist">--</b></div>
     <div id="healthWrap"><div id="healthBar"><i id="healthFill"></i></div><span id="healthNum">100</span></div>
     <div id="dmgDir" aria-hidden="true"><i></i></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
